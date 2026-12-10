@@ -1,6 +1,25 @@
+# Dependencies
 node_modules
+
+# Build output
 dist
-.env.local
+dist-ssr
 .sanity
+.vercel
+
+# Local environment files (never commit secrets)
+.env
+.env.local
+.env.*.local
+*.local
+
+# Test and tool output
+coverage
+test-results
+playwright-report
+
+# Editors and OS
 .vscode
+.idea
 .DS_Store
+*.log
