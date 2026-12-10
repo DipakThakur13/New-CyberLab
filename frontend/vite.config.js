@@ -1,25 +1,24 @@
-// frontend/vite.config.js
 import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
+import tailwindcss from "@tailwindcss/vite";
+import { apiPlugin } from "./scripts/api-adapter.js";
 
-export default defineConfig({
-  plugins: [react()],
-  optimizeDeps: {
-    // avoid pre-bundling native rollup bits
-    exclude: ["rollup"]
-  },
-  resolve: {
-    alias: {
-      // Redirect the native loader to the JS fallback (cross-platform)
-      "rollup/dist/native": "rollup/dist/rollup",
-      "rollup/dist/native.js": "rollup/dist/rollup.js"
-    }
-  },
-  ssr: {
-    // add packages here if you see them in build errors
-    noExternal: []
-  },
+// One config for three jobs: the dev server, the client bundle (dist/) and the
+// server bundle used only at build time to prerender pages (dist-ssr/).
+export default defineConfig(({ isSsrBuild }) => ({
+  plugins: [react(), tailwindcss(), apiPlugin()],
   build: {
-    target: "es2020"
-  }
-});
+    target: "es2022",
+    outDir: isSsrBuild ? "dist-ssr" : "dist",
+    emptyOutDir: true,
+    sourcemap: false,
+    // Never inline assets as data: URLs — the Content Security Policy only allows files from this origin.
+    assetsInlineLimit: 0,
+    chunkSizeWarningLimit: 700,
+  },
+  server: { port: 5173 },
+  test: {
+    environment: "node",
+    include: ["tests/**/*.test.js"],
+  },
+}));

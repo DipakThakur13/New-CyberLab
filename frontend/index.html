@@ -1,13 +1,28 @@
 <!doctype html>
-<html>
+<html lang="en-IN">
   <head>
     <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width,initial-scale=1" />
-    <title>CyberLab</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="light dark" />
+    <meta name="theme-color" content="#0a1020" />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <link rel="manifest" href="/site.webmanifest" />
+    <!--seo-->
+    <title>CyberLab — Security audits and DPDP compliance for Indian small businesses</title>
+    <meta name="description" content="CyberLab audits your website, email, network and laptops, fixes what is exposed, and gets your business ready for India's DPDP Act." />
+    <!--/seo-->
+    <!-- Sets the light/dark class before first paint. Kept as a file so the CSP can forbid inline scripts. -->
+    <script src="/theme-init.js"></script>
   </head>
   <body>
-    <div id="root"></div>
-    <script type="module" src="/src/main.jsx"></script>
+    <div id="root"><!--app-html--></div>
+    <noscript>
+      <p style="padding: 1rem; font-family: system-ui, sans-serif">
+        CyberLab works best with JavaScript switched on. You can still reach us at
+        cyberlab.boswas@gmail.com.
+      </p>
+    </noscript>
+    <script type="module" src="/src/entry-client.jsx"></script>
   </body>
 </html>
-

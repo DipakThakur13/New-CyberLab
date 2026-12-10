@@ -1,57 +1,51 @@
-import React from "react";
-import { Link } from "react-router-dom";
+import { Link } from "react-router";
+import { BookOpen } from "lucide-react";
+import { formatDate } from "../lib/format.js";
+import { imageUrl } from "../lib/sanity.js";
+import { Badge } from "./ui/Layout.jsx";
 
-/**
- * ArticleCard - supports dark mode
- */
-export default function ArticleCard({ post }) {
-  const imageUrl =
-    post.mainImage?.asset?.url ||
-    `https://picsum.photos/seed/${encodeURIComponent(post.id || post.title)}/800/450`;
-
+export function ArticleCard({ post }) {
+  const image = imageUrl(post.mainImage, 800, post.externalImageUrl);
   return (
-    <article className="bg-white dark:bg-slate-800 rounded-xl overflow-hidden shadow-sm hover:shadow-lg transform hover:-translate-y-1 transition">
-      <Link to={`/post/${post.id || post.slug || post.title}`}>
-        <div className="h-44 md:h-52 w-full overflow-hidden bg-slate-100 dark:bg-slate-700">
-          <img
-            src={imageUrl}
-            alt={post.mainImage?.alt || post.title}
-            className="w-full h-full object-cover"
-            loading="lazy"
-          />
-        </div>
-
-        <div className="p-4 md:p-5">
-          <div className="flex items-center gap-2 mb-2">
-            {post.categories?.slice(0, 2).map((c, i) => (
-              <span key={i} className="text-xs bg-sky-50 text-sky-700 dark:bg-sky-900/30 dark:text-sky-300 px-2 py-1 rounded-full">
-                {c.title || c}
-              </span>
-            ))}
-            {!post.categories?.length && <span className="text-xs bg-slate-100 dark:bg-slate-700 dark:text-slate-200 text-slate-600 px-2 py-1 rounded-full">General</span>}
+    <article className="group relative flex h-full flex-col overflow-hidden rounded-2xl border border-ink-200/80 bg-white shadow-card transition hover:-translate-y-0.5 hover:border-brand-400/60 hover:shadow-lift dark:border-ink-800 dark:bg-ink-900">
+      <div className="aspect-[16/9] w-full overflow-hidden bg-ink-900">
+        {image ? (
+          <img src={image} alt="" loading="lazy" decoding="async" className="h-full w-full object-cover transition duration-300 group-hover:scale-[1.03]" />
+        ) : (
+          <div className="bg-grid flex h-full w-full items-center justify-center bg-gradient-to-br from-ink-800 to-ink-950">
+            <BookOpen className="h-10 w-10 text-brand-400/70" aria-hidden="true" />
           </div>
-
-          <h3 className="text-lg md:text-xl font-semibold leading-snug text-slate-900 dark:text-slate-100">{post.title}</h3>
-
-          <p className="text-sm text-gray-600 dark:text-slate-300 mt-2 line-clamp-3">{post.summary}</p>
-
-          <div className="mt-4 flex items-center justify-between text-xs text-gray-500 dark:text-slate-400">
-            <div className="flex items-center gap-3">
-              <div className="w-8 h-8 rounded-full bg-slate-200 dark:bg-slate-700 flex items-center justify-center text-xs text-slate-600 dark:text-slate-200">
-                {post.author?.name?.[0] || "A"}
-              </div>
-              <div>
-                <div className="text-xs text-slate-700 dark:text-slate-200">{post.author?.name || "Unknown"}</div>
-                <div className="text-xs text-gray-400 dark:text-slate-400">{new Date(post.publishedAt || post.date || Date.now()).toLocaleDateString()}</div>
-              </div>
-            </div>
-
-            <div className="text-xs text-gray-400 dark:text-slate-400">
-              {post.readTime ? `${post.readTime} min` : "—"}
-            </div>
-          </div>
+        )}
+      </div>
+      <div className="flex flex-1 flex-col p-5">
+        <div className="flex flex-wrap gap-1.5">
+          {(post.categories || []).filter(Boolean).slice(0, 2).map((category) => (
+            <Badge key={category._id} tone="brand">{category.title}</Badge>
+          ))}
         </div>
-      </Link>
+        <h3 className="mt-3 font-display text-lg leading-snug font-semibold">
+          <Link to={`/post/${post.slug}`} className="after:absolute after:inset-0 hover:text-brand-700 dark:hover:text-brand-300">
+            {post.title}
+          </Link>
+        </h3>
+        {post.summary && <p className="mt-2 line-clamp-3 text-sm leading-relaxed text-ink-600 dark:text-ink-300">{post.summary}</p>}
+        <p className="mt-auto pt-4 text-xs text-ink-500 dark:text-ink-400">
+          {[post.author?.name, post.publishedAt && formatDate(post.publishedAt, "short"), post.readTime && `${post.readTime} min read`].filter(Boolean).join(" · ")}
+        </p>
+      </div>
     </article>
   );
+}
+
+export function ArticleSkeleton({ count = 3 }) {
+  return Array.from({ length: count }, (_, index) => (
+    <div key={index} className="animate-pulse overflow-hidden rounded-2xl border border-ink-200/80 bg-white dark:border-ink-800 dark:bg-ink-900" aria-hidden="true">
+      <div className="aspect-[16/9] bg-ink-100 dark:bg-ink-800" />
+      <div className="space-y-3 p-5">
+        <div className="h-3 w-1/4 rounded bg-ink-100 dark:bg-ink-800" />
+        <div className="h-4 w-full rounded bg-ink-100 dark:bg-ink-800" />
+        <div className="h-4 w-2/3 rounded bg-ink-100 dark:bg-ink-800" />
+      </div>
+    </div>
+  ));
 }

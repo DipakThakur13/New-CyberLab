@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0" xmlns:content="http://purl.org/rss/1.0/modules/content/" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:feedburner="http://rssnamespace.org/feedburner/ext/1.0">
+  <channel>
+    <title>Example Security News</title>
+    <link>https://news.example.com</link>
+    <item>
+      <title><![CDATA[Ransomware gang hits hospital chain &amp; leaks patient records]]></title>
+      <link>https://news.example.com/2026/12/ransomware-hospital?utm_source=rss&amp;utm_medium=feed&amp;id=7</link>
+      <pubDate>Tue, 08 Dec 2026 10:30:00 +0530</pubDate>
+      <dc:creator>Staff</dc:creator>
+      <category>Ransomware</category>
+      <category>Healthcare</category>
+      <description><![CDATA[<p>A <b>ransomware</b> group claims it stole 2&nbsp;million records.<script>alert(1)</script> <img src=x onerror=alert(2)> Read more&#8230;</p><p>The post Ransomware gang hits hospital chain appeared first on Example Security News.</p>]]></description>
+    </item>
+    <item>
+      <title>Delhi Police arrest three in ₹4 crore digital arrest scam</title>
+      <link>https://news.example.com/2026/12/delhi-digital-arrest</link>
+      <guid isPermaLink="false">abc-123</guid>
+      <pubDate>Mon, 07 Dec 2026 08:00:00 GMT</pubDate>
+      <description>Victims were told they were under &amp;quot;digital arrest&amp;quot; by fake CBI officers.</description>
+    </item>
+    <item>
+      <title>CVE-2026-12345: critical flaw in popular VPN appliance actively exploited</title>
+      <feedburner:origLink>https://news.example.com/2026/12/vpn-zero-day</feedburner:origLink>
+      <link>https://feedproxy.example.net/~r/x/~3/abc/</link>
+      <pubDate>Sun, 06 Dec 2026 23:15:00 GMT</pubDate>
+      <description>Admins urged to patch immediately.</description>
+    </item>
+    <item>
+      <title>Bad link item</title>
+      <link>javascript:alert(1)</link>
+      <pubDate>Sun, 06 Dec 2026 23:15:00 GMT</pubDate>
+    </item>
+    <item>
+      <title></title>
+      <link>https://news.example.com/no-title</link>
+    </item>
+    <item>
+      <title>Story dated in the future</title>
+      <link>https://news.example.com/future</link>
+      <pubDate>Fri, 01 Jan 2100 00:00:00 GMT</pubDate>
+    </item>
+  </channel>
+</rss>

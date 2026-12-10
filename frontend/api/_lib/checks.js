@@ -1,0 +1,219 @@
+// The free instant check: what an outsider can see about a domain without
+// touching anything private. It reads public DNS records and the headers the
+// website sends to every visitor, then explains each finding in plain words.
+import { Resolver } from "node:dns/promises";
+import { probeSite } from "./probe.js";
+
+const MISSING = new Set(["ENODATA", "ENOTFOUND", "ENONAME", "NXDOMAIN"]);
+
+/** Resolves to [] when the record simply does not exist, null when DNS itself failed. */
+async function lookup(fn) {
+  try {
+    return await fn();
+  } catch (err) {
+    return MISSING.has(err.code) ? [] : null;
+  }
+}
+
+function createDns() {
+  const resolver = new Resolver({ timeout: 2500, tries: 2 });
+  return {
+    a: (name) => lookup(() => resolver.resolve4(name)),
+    aaaa: (name) => lookup(() => resolver.resolve6(name)),
+    mx: (name) => lookup(() => resolver.resolveMx(name)),
+    txt: async (name) => {
+      const records = await lookup(() => resolver.resolveTxt(name));
+      return records && records.map((chunks) => chunks.join(""));
+    },
+    caa: (name) => lookup(() => resolver.resolveCaa(name)),
+  };
+}
+
+const check = (id, group, status, title, summary, why, fix = "") => ({ id, group, status, title, summary, why, fix });
+const header = (headers, name) => {
+  const value = headers?.[name];
+  return Array.isArray(value) ? value.join(", ") : value || "";
+};
+
+// ---- Email ------------------------------------------------------------------
+
+export function evaluateSpf(txtRecords) {
+  const why = "SPF tells other mail servers which machines may send email for your domain. Without it, fraudsters can send convincing mail that appears to come from you.";
+  if (txtRecords === null) return check("spf", "email", "info", "SPF record", "We could not read your DNS records just now.", why);
+  const spf = txtRecords.filter((r) => /^v=spf1(\s|$)/i.test(r.trim()));
+  if (spf.length === 0) {
+    return check("spf", "email", "fail", "SPF record", "No SPF record found.", why, "Add a TXT record listing your real mail providers, ending in “-all”.");
+  }
+  if (spf.length > 1) {
+    return check("spf", "email", "fail", "SPF record", `Found ${spf.length} SPF records. Mail servers treat that as an error and ignore all of them.`, why, "Merge them into a single SPF record.");
+  }
+  const record = spf[0].toLowerCase();
+  if (/(^|\s)\+?all(\s|$)/.test(record)) {
+    return check("spf", "email", "fail", "SPF record", "Your SPF record ends in “+all”, which allows anyone on the internet to send as you.", why, "Change “+all” to “-all”.");
+  }
+  if (/(^|\s)-all(\s|$)/.test(record)) return check("spf", "email", "pass", "SPF record", "SPF is set and rejects senders you have not listed.", why);
+  if (/(^|\s)~all(\s|$)/.test(record)) {
+    return check("spf", "email", "pass", "SPF record", "SPF is set in “soft fail” mode. This is fine as long as DMARC is enforced.", why);
+  }
+  if (/(^|\s)redirect=/.test(record)) return check("spf", "email", "pass", "SPF record", "SPF is set and delegated to your mail provider.", why);
+  return check("spf", "email", "warn", "SPF record", "SPF exists but does not say what to do with unlisted senders.", why, "End the record with “-all”.");
+}
+
+export function evaluateDmarc(txtRecords) {
+  const why = "DMARC tells Gmail, Outlook and others to block email that fakes your domain, and sends you reports when someone tries. It is the main defence against invoice and payment fraud sent in your name.";
+  if (txtRecords === null) return check("dmarc", "email", "info", "DMARC policy", "We could not read your DNS records just now.", why);
+  const dmarc = txtRecords.filter((r) => /^v=dmarc1(\s*;|\s|$)/i.test(r.trim()));
+  if (dmarc.length === 0) {
+    return check("dmarc", "email", "fail", "DMARC policy", "No DMARC record found. Faked emails from your domain are likely to be delivered.", why, "Publish a DMARC record at _dmarc.yourdomain, start with p=none to collect reports, then move to quarantine or reject.");
+  }
+  const record = dmarc[0].toLowerCase();
+  const policy = record.match(/(?:^|;)\s*p\s*=\s*(none|quarantine|reject)/)?.[1];
+  const pct = Number(record.match(/(?:^|;)\s*pct\s*=\s*(\d{1,3})/)?.[1] ?? 100);
+  if (policy === "none" || !policy) {
+    return check("dmarc", "email", "warn", "DMARC policy", "DMARC is in monitoring mode (p=none). You get reports, but faked emails are still delivered.", why, "Once your genuine mail passes, move to p=quarantine and then p=reject.");
+  }
+  if (pct < 100) {
+    return check("dmarc", "email", "warn", "DMARC policy", `DMARC is set to “${policy}” but only for ${pct}% of mail.`, why, "Raise pct to 100 once reports look clean.");
+  }
+  return check("dmarc", "email", "pass", "DMARC policy", `DMARC is enforced (p=${policy}). Faked emails from your domain are blocked or sent to spam.`, why);
+}
+
+function evaluateMx(mx) {
+  const why = "MX records say where email for your domain is delivered.";
+  if (mx === null) return check("mx", "email", "info", "Mail servers", "We could not read your DNS records just now.", why);
+  const real = mx.filter((m) => m.exchange && m.exchange !== ".");
+  if (real.length === 0) {
+    return check("mx", "email", "info", "Mail servers", "This domain does not receive email. SPF and DMARC still matter, because fraudsters can send mail in its name.", why);
+  }
+  const host = real.sort((a, b) => a.priority - b.priority)[0].exchange.toLowerCase();
+  const provider = /google|googlemail/.test(host) ? "Google Workspace" : /outlook|protection\.outlook/.test(host) ? "Microsoft 365" : /zoho/.test(host) ? "Zoho Mail" : null;
+  return check("mx", "email", "pass", "Mail servers", provider ? `Email is handled by ${provider}.` : `Email is delivered to ${host}.`, why);
+}
+
+// ---- Website ----------------------------------------------------------------
+
+function evaluateSite(https, plain, now) {
+  const out = [];
+  const whyHttps = "HTTPS encrypts everything between your visitors and your site: passwords, forms, payment details. Browsers mark sites without it as “Not secure”.";
+
+  if (!https.ok) {
+    if (https.certProblem) {
+      out.push(check("https", "website", "fail", "HTTPS certificate", "Your site answers on HTTPS but its certificate is expired, self-signed or issued for a different name. Visitors see a full-page browser warning.", whyHttps, "Renew or reissue the certificate and switch on auto-renewal."));
+    } else {
+      out.push(check("https", "website", "fail", "HTTPS", "We could not open a secure (HTTPS) connection to this domain.", whyHttps, "Install a TLS certificate (free from Let’s Encrypt) and serve the site over HTTPS."));
+    }
+    return out;
+  }
+
+  out.push(check("https", "website", "pass", "HTTPS", "Your site is served over an encrypted HTTPS connection with a valid certificate.", whyHttps));
+
+  if (https.cert?.validTo) {
+    const days = Math.floor((Date.parse(https.cert.validTo) - now) / 86_400_000);
+    const why = "When a certificate expires, every visitor gets a browser warning and most will leave.";
+    if (days < 15) out.push(check("cert-expiry", "website", "warn", "Certificate expiry", `Your certificate expires in ${Math.max(days, 0)} day(s).`, why, "Renew it now and enable automatic renewal."));
+    else out.push(check("cert-expiry", "website", "pass", "Certificate expiry", `Certificate is valid for another ${days} days.`, why));
+  }
+
+  const whyRedirect = "If the plain http:// address still works, visitors who type your name without https can be intercepted on public Wi-Fi.";
+  if (plain) {
+    if (plain.ok && plain.status >= 300 && plain.status < 400 && /^https:\/\//i.test(plain.location || "")) {
+      out.push(check("http-redirect", "website", "pass", "HTTP to HTTPS redirect", "The http:// address forwards visitors to the secure site.", whyRedirect));
+    } else if (plain.ok && plain.status < 400) {
+      out.push(check("http-redirect", "website", "fail", "HTTP to HTTPS redirect", "Your site also answers on plain http:// without forwarding to HTTPS.", whyRedirect, "Add a permanent (301) redirect from http:// to https://."));
+    } else if (!plain.ok && !plain.blocked) {
+      out.push(check("http-redirect", "website", "pass", "HTTP to HTTPS redirect", "The plain http:// address is closed, so visitors can only use the secure site.", whyRedirect));
+    }
+  }
+
+  const h = https.headers || {};
+  const hsts = header(h, "strict-transport-security");
+  const whyHsts = "HSTS makes browsers refuse to load your site over an insecure connection, even if someone tries to downgrade it.";
+  const maxAge = Number(hsts.match(/max-age\s*=\s*"?(\d+)/i)?.[1] ?? 0);
+  if (!hsts) out.push(check("hsts", "website", "warn", "HSTS header", "The Strict-Transport-Security header is missing.", whyHsts, "Send “Strict-Transport-Security: max-age=31536000; includeSubDomains”."));
+  else if (maxAge < 15_552_000) out.push(check("hsts", "website", "warn", "HSTS header", "HSTS is on, but only for a short period.", whyHsts, "Raise max-age to at least 6 months (15552000)."));
+  else out.push(check("hsts", "website", "pass", "HSTS header", "HSTS is on. Browsers will always use the secure connection.", whyHsts));
+
+  const csp = header(h, "content-security-policy");
+  out.push(
+    csp
+      ? check("csp", "website", "pass", "Content Security Policy", "A Content Security Policy is in place.", "A CSP limits which scripts may run on your pages, which blunts card-skimming and script-injection attacks.")
+      : check("csp", "website", "warn", "Content Security Policy", "No Content Security Policy header.", "A CSP limits which scripts may run on your pages, which blunts card-skimming and script-injection attacks.", "Add a Content-Security-Policy header; start in report-only mode."),
+  );
+
+  const xfo = header(h, "x-frame-options");
+  const framed = /frame-ancestors/i.test(csp) || /^(deny|sameorigin)/i.test(xfo.trim());
+  out.push(
+    framed
+      ? check("clickjacking", "website", "pass", "Clickjacking protection", "Other websites cannot load your pages inside a hidden frame.", "Without this, an attacker can overlay your site invisibly and trick visitors into clicking buttons on it.")
+      : check("clickjacking", "website", "warn", "Clickjacking protection", "Your pages can be embedded inside other websites.", "Without this, an attacker can overlay your site invisibly and trick visitors into clicking buttons on it.", "Send “X-Frame-Options: DENY” or a CSP with “frame-ancestors 'none'”."),
+  );
+
+  const nosniff = /nosniff/i.test(header(h, "x-content-type-options"));
+  out.push(
+    nosniff
+      ? check("nosniff", "website", "pass", "Content-type sniffing", "Browsers are told not to guess file types.", "Stops a browser from treating an uploaded file as a script.")
+      : check("nosniff", "website", "warn", "Content-type sniffing", "The X-Content-Type-Options header is missing.", "Stops a browser from treating an uploaded file as a script.", "Send “X-Content-Type-Options: nosniff”."),
+  );
+
+  const disclosed = [header(h, "server"), header(h, "x-powered-by"), header(h, "x-aspnet-version")].filter((v) => /\d+\.\d+/.test(v));
+  if (disclosed.length) {
+    out.push(check("version-disclosure", "website", "warn", "Software versions on show", `Your server announces its software version (${disclosed[0].slice(0, 60)}).`, "Attackers search for exact version numbers to find sites with known, unpatched holes.", "Hide version details in your web server settings and keep the software updated."));
+  }
+
+  const cookies = [].concat(h["set-cookie"] || []);
+  const weak = cookies.filter((c) => !/;\s*secure/i.test(c) || !/;\s*httponly/i.test(c));
+  if (cookies.length && weak.length) {
+    out.push(check("cookies", "website", "warn", "Cookie protection", `${weak.length} of ${cookies.length} cookie(s) set on the front page lack the Secure or HttpOnly flag.`, "Unprotected session cookies can be stolen by a malicious script or on an insecure network, letting someone log in as your user.", "Set Secure, HttpOnly and SameSite on every session cookie."));
+  }
+  return out;
+}
+
+// ---- Scoring ----------------------------------------------------------------
+
+// Points lost for a failed check. A site with no working HTTPS cannot score well whatever else is right.
+const FAIL_WEIGHTS = { https: 45, spf: 20, dmarc: 20, "http-redirect": 15 };
+
+export function score(checks) {
+  let total = 100;
+  for (const c of checks) {
+    if (c.status === "fail") total -= FAIL_WEIGHTS[c.id] ?? 12;
+    else if (c.status === "warn") total -= 6;
+  }
+  total = Math.max(0, Math.min(100, total));
+  const grade = total >= 90 ? "A" : total >= 75 ? "B" : total >= 60 ? "C" : total >= 40 ? "D" : "F";
+  return { score: total, grade };
+}
+
+/**
+ * @param {string} domain  already validated by normalizeDomain()
+ * @returns report object, or { found: false } when the domain does not exist
+ */
+export async function runChecks(domain, { dns = createDns(), probe = probeSite, now = Date.now() } = {}) {
+  const [a, aaaa, mx, txt, dmarcTxt, wwwA] = await Promise.all([
+    dns.a(domain), dns.aaaa(domain), dns.mx(domain), dns.txt(domain), dns.txt(`_dmarc.${domain}`), dns.a(`www.${domain}`),
+  ]);
+
+  const hasAddress = (a?.length || 0) + (aaaa?.length || 0) > 0;
+  const hasWww = (wwwA?.length || 0) > 0;
+  const dnsDown = a === null && mx === null && txt === null;
+  if (!hasAddress && !hasWww && !(mx?.length > 0) && !(txt?.length > 0) && !dnsDown) return { found: false };
+
+  const checks = [evaluateMx(mx), evaluateSpf(txt), evaluateDmarc(dmarcTxt)];
+  checks.push(check("dkim", "email", "info", "DKIM signing", "DKIM cannot be confirmed from outside without knowing your mail provider’s selector. We verify it during an audit.", "DKIM signs your outgoing mail so that receivers can prove it was not altered or forged."));
+
+  const siteHost = hasAddress ? domain : hasWww ? `www.${domain}` : null;
+  if (siteHost) {
+    const [https, plain] = await Promise.all([probe(siteHost, { scheme: "https" }), probe(siteHost, { scheme: "http", timeoutMs: 4000 })]);
+    checks.push(...evaluateSite(https, plain, now));
+  } else {
+    checks.push(check("https", "website", "info", "Website", "No website was found on this domain, so only the email checks apply.", "A domain used only for email still needs SPF and DMARC."));
+  }
+
+  const order = { fail: 0, warn: 1, info: 2, pass: 3 };
+  checks.sort((x, y) => (x.group === y.group ? order[x.status] - order[y.status] : x.group === "website" ? -1 : 1));
+
+  const counts = { pass: 0, warn: 0, fail: 0, info: 0 };
+  for (const c of checks) counts[c.status] += 1;
+
+  return { found: true, domain, checkedAt: new Date(now).toISOString(), ...score(checks), counts, checks };
+}

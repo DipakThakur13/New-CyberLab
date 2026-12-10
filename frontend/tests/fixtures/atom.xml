@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<feed xmlns="http://www.w3.org/2005/Atom">
+  <title>Example Advisories</title>
+  <link href="https://adv.example.org/" rel="self"/>
+  <entry>
+    <title type="html">MeitY clarifies DPDP breach-reporting timeline</title>
+    <link rel="replies" href="https://adv.example.org/comments/1"/>
+    <link rel="alternate" type="text/html" href="https://adv.example.org/dpdp-breach-timeline"/>
+    <id>tag:adv.example.org,2026:1</id>
+    <published>2026-12-09T05:00:00Z</published>
+    <updated>2026-12-09T06:00:00Z</updated>
+    <summary type="html">&lt;p&gt;The ministry said Data Fiduciaries must report within 72 hours.&lt;/p&gt;</summary>
+    <category term="Policy"/>
+  </entry>
+  <entry>
+    <title>New smartphone launched with bigger battery</title>
+    <link href="https://adv.example.org/phone-launch"/>
+    <id>tag:adv.example.org,2026:2</id>
+    <updated>2026-12-08T06:00:00Z</updated>
+    <summary>It has a 6,000 mAh battery and three cameras.</summary>
+  </entry>
+</feed>

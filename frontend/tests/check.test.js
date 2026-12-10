@@ -1,0 +1,136 @@
+import { describe, expect, it } from "vitest";
+import { normalizeDomain } from "../api/_lib/domain.js";
+import { isPublicAddress, safeLookup } from "../api/_lib/netguard.js";
+import { evaluateDmarc, evaluateSpf, runChecks, score } from "../api/_lib/checks.js";
+
+describe("normalizeDomain", () => {
+  it.each([
+    ["Example.IN", "example.in"],
+    ["https://www.example.co.in/contact?x=1", "www.example.co.in"],
+    ["  shop.example.com.  ", "shop.example.com"],
+    ["owner@example.org", "example.org"],
+    ["bücher.example", null], // .example is reserved
+    ["münchen.de", "xn--mnchen-3ya.de"],
+  ])("%s → %s", (input, expected) => expect(normalizeDomain(input)).toBe(expected));
+
+  it.each([
+    "", "localhost", "intranet", "127.0.0.1", "10.0.0.5", "http://169.254.169.254/latest/meta-data", "0x7f.0.0.1", "2130706433",
+    "[::1]", "http://[fd00::1]/", "example.com:8080", "user:pass@example.com", "printer.local", "db.internal", "a.test",
+    "exa mple.com", "-bad.example.com", "ftp://example.com", "file:///etc/passwd", "example", "a".repeat(64) + ".com", null, 42,
+  ])("rejects %s", (bad) => expect(normalizeDomain(bad)).toBeNull());
+});
+
+describe("isPublicAddress", () => {
+  it.each(["8.8.8.8", "1.1.1.1", "203.0.114.10", "2606:4700:4700::1111", "2a00:1450:4001:81b::200e"])("allows %s", (ip) =>
+    expect(isPublicAddress(ip)).toBe(true),
+  );
+  it.each([
+    "127.0.0.1", "10.1.2.3", "172.16.0.1", "172.31.255.255", "192.168.1.1", "169.254.169.254", "100.64.0.1", "0.0.0.0",
+    "224.0.0.1", "255.255.255.255", "198.18.0.1", "192.0.2.1", "::1", "::", "fe80::1", "fc00::1", "fd12:3456::1", "ff02::1",
+    "::ffff:127.0.0.1", "::ffff:10.0.0.1", "::ffff:7f00:1", "::ffff:a9fe:a9fe", "64:ff9b::7f00:1", "2001:db8::1", "2002:7f00:1::",
+    "not-an-ip", "",
+  ])("blocks %s", (ip) => expect(isPublicAddress(ip)).toBe(false));
+});
+
+describe("safeLookup", () => {
+  it("refuses names that resolve to a private address", async () => {
+    const err = await new Promise((resolve) => safeLookup("localhost", { all: true }, (e) => resolve(e)));
+    expect(err?.code).toBe("EBLOCKED");
+  });
+});
+
+describe("email checks", () => {
+  it("grades SPF records", () => {
+    expect(evaluateSpf([]).status).toBe("fail");
+    expect(evaluateSpf(["google-site-verification=abc"]).status).toBe("fail");
+    expect(evaluateSpf(["v=spf1 include:_spf.google.com -all"]).status).toBe("pass");
+    expect(evaluateSpf(["v=spf1 include:_spf.google.com ~all"]).status).toBe("pass");
+    expect(evaluateSpf(["v=spf1 +all"]).status).toBe("fail");
+    expect(evaluateSpf(["v=spf1 include:a.example"]).status).toBe("warn");
+    expect(evaluateSpf(["v=spf1 -all", "v=spf1 include:b.example -all"]).status).toBe("fail");
+    expect(evaluateSpf(null).status).toBe("info");
+  });
+  it("grades DMARC policies", () => {
+    expect(evaluateDmarc([]).status).toBe("fail");
+    expect(evaluateDmarc(["v=DMARC1; p=none; rua=mailto:d@example.in"]).status).toBe("warn");
+    expect(evaluateDmarc(["v=DMARC1; p=quarantine; pct=25"]).status).toBe("warn");
+    expect(evaluateDmarc(["v=DMARC1; p=reject"]).status).toBe("pass");
+    expect(evaluateDmarc(["v=DMARC1;p=quarantine;sp=none"]).status).toBe("pass");
+  });
+});
+
+describe("runChecks", () => {
+  const NOW = Date.parse("2026-12-10T00:00:00Z");
+  const dns = (records) => ({
+    a: async (n) => records.a?.[n] ?? [],
+    aaaa: async () => [],
+    mx: async () => records.mx ?? [],
+    txt: async (n) => records.txt?.[n] ?? [],
+    caa: async () => [],
+  });
+  const goodHeaders = {
+    "strict-transport-security": "max-age=63072000; includeSubDomains",
+    "content-security-policy": "default-src 'self'; frame-ancestors 'none'",
+    "x-content-type-options": "nosniff",
+    server: "cloudflare",
+  };
+
+  it("gives a hardened domain an A", async () => {
+    const report = await runChecks("good.example.in", {
+      now: NOW,
+      dns: dns({
+        a: { "good.example.in": ["8.8.8.8"] },
+        mx: [{ exchange: "aspmx.l.google.com", priority: 1 }],
+        txt: { "good.example.in": ["v=spf1 include:_spf.google.com -all"], "_dmarc.good.example.in": ["v=DMARC1; p=reject"] },
+      }),
+      probe: async (_host, { scheme }) =>
+        scheme === "https"
+          ? { ok: true, status: 200, headers: goodHeaders, cert: { validTo: "2027-03-01T00:00:00.000Z" } }
+          : { ok: true, status: 301, headers: {}, location: "https://good.example.in/" },
+    });
+    expect(report.found).toBe(true);
+    expect(report.grade).toBe("A");
+    expect(report.counts.fail).toBe(0);
+    expect(report.checks.find((c) => c.id === "mx").summary).toMatch(/Google Workspace/);
+  });
+
+  it("flags a neglected domain", async () => {
+    const report = await runChecks("weak.example.in", {
+      now: NOW,
+      dns: dns({ a: { "weak.example.in": ["8.8.4.4"] }, mx: [{ exchange: "mail.weak.example.in", priority: 10 }] }),
+      probe: async (_host, { scheme }) =>
+        scheme === "https"
+          ? { ok: true, status: 200, headers: { server: "Apache/2.4.41 (Ubuntu)", "set-cookie": ["sid=1; Path=/"] }, cert: { validTo: "2026-12-15T00:00:00.000Z" } }
+          : { ok: true, status: 200, headers: {} },
+    });
+    const byId = Object.fromEntries(report.checks.map((c) => [c.id, c.status]));
+    expect(byId).toMatchObject({
+      spf: "fail", dmarc: "fail", "http-redirect": "fail", hsts: "warn", csp: "warn", clickjacking: "warn",
+      nosniff: "warn", "version-disclosure": "warn", cookies: "warn", "cert-expiry": "warn", https: "pass",
+    });
+    expect(["D", "F"]).toContain(report.grade);
+    // problems are listed before passes within each group
+    const website = report.checks.filter((c) => c.group === "website").map((c) => c.status);
+    expect(website.indexOf("pass")).toBeGreaterThan(website.lastIndexOf("fail"));
+  });
+
+  it("reports certificate problems and unknown domains", async () => {
+    const broken = await runChecks("cert.example.in", {
+      now: NOW,
+      dns: dns({ a: { "cert.example.in": ["8.8.8.8"] } }),
+      probe: async (_h, { scheme }) => (scheme === "https" ? { ok: false, error: "CERT_HAS_EXPIRED", certProblem: true } : { ok: false, error: "ECONNREFUSED" }),
+    });
+    expect(broken.checks.find((c) => c.id === "https")).toMatchObject({ status: "fail" });
+    expect(broken.checks.find((c) => c.id === "https").summary).toMatch(/certificate/);
+    expect(["D", "F"]).toContain(broken.grade); // broken HTTPS can never look healthy
+
+    const missing = await runChecks("nope.example.in", { now: NOW, dns: dns({}), probe: async () => ({ ok: false }) });
+    expect(missing).toEqual({ found: false });
+  });
+
+  it("keeps scores between 0 and 100", () => {
+    const many = Array.from({ length: 12 }, (_, i) => ({ id: `x${i}`, status: "fail" }));
+    expect(score(many)).toEqual({ score: 0, grade: "F" });
+    expect(score([{ id: "a", status: "pass" }])).toEqual({ score: 100, grade: "A" });
+  });
+});

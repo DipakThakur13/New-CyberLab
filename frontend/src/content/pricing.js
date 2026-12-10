@@ -1,0 +1,166 @@
+// Prices, offers and payment terms. This is the only file to edit when they
+// change. Amounts are in rupees.
+
+export const AUDIT_PLANS = [
+  {
+    id: "starter",
+    name: "Starter Audit",
+    price: 15000,
+    audience: "Up to 10 staff",
+    blurb: "For a single clinic, shop, agency or institute with one website.",
+    features: [
+      "1 website or web app",
+      "Email domain (SPF, DKIM, DMARC)",
+      "Internet-facing systems and SSL/TLS",
+      "Up to 3 laptops checked",
+      "DPDP security checklist",
+      "Plain-language report and walkthrough call",
+      "Free retest within 30 days",
+    ],
+  },
+  {
+    id: "business",
+    name: "Business Audit",
+    price: 30000,
+    audience: "11–50 staff",
+    blurb: "For a growing business with an office network and cloud accounts.",
+    popular: true,
+    features: [
+      "Everything in Starter",
+      "Up to 2 websites or web apps",
+      "Office network and Wi-Fi",
+      "Google Workspace or Microsoft 365 review",
+      "Up to 8 laptops checked",
+      "Vendor access review",
+    ],
+  },
+  {
+    id: "advanced",
+    name: "Advanced Audit",
+    price: 50000,
+    audience: "51–200 staff",
+    blurb: "For several sites, apps or locations that need a deeper look.",
+    features: [
+      "Everything in Business",
+      "Up to 4 websites or web apps",
+      "Up to 2 office locations",
+      "Up to 15 laptops checked",
+      "Priority scheduling",
+      "Findings briefing for your management",
+    ],
+  },
+];
+
+export const OTHER_PRICES = [
+  { name: "Free outside security check", price: "₹0", note: "Website and email domain, one-page report.", to: "/free-check" },
+  { name: "DPDP Readiness Assessment", price: "Fixed quote", note: "Depends on how many systems hold personal data.", to: "/services#dpdp-readiness" },
+  { name: "Fix & Harden", price: "Fixed quote", note: "Priced per agreed fix list after the audit.", to: "/services#fix-and-harden" },
+  { name: "Breach Readiness", price: "Fixed quote", note: "Incident plan, reporting pack and drill.", to: "/services#breach-readiness" },
+  { name: "Staff Awareness Training", price: "Fixed quote", note: "By team size.", to: "/services#staff-training" },
+  { name: "Boswas Guard", price: "Planned ₹2,000–₹10,000 / month", note: "Weekly monitoring. Waitlist open.", to: "/guard" },
+];
+
+// `endsAt` hides the offer automatically after that moment. `code` is what a
+// customer quotes; it is sent with their enquiry.
+export const OFFERS = [
+  {
+    id: "free-check",
+    code: "",
+    badge: "Always free",
+    title: "Free outside security check",
+    text: "We check your website and email domain from the outside and send you a one-page report. No payment and no obligation.",
+    terms: ["One check per business.", "Covers what is visible from the internet. It is not a full audit."],
+    cta: { label: "Get my free check", to: "/free-check" },
+  },
+  {
+    id: "founding",
+    code: "FOUNDING10",
+    badge: "First 10 customers",
+    title: "20% off your first audit",
+    text: "We are onboarding our first ten audit customers. Book any audit plan and pay 20% less.",
+    saving: "A Starter Audit for ₹12,000 instead of ₹15,000",
+    discount: 0.2,
+    endsAt: "2027-03-31T23:59:59+05:30",
+    terms: ["For the first 10 businesses that sign a scope letter, or until 31 March 2027, whichever comes first.", "Applies to the audit fee."],
+    cta: { label: "Claim this offer", to: "/contact?kind=audit&offer=FOUNDING10" },
+  },
+  {
+    id: "split",
+    code: "",
+    badge: "Easy payment",
+    title: "Pay half now, half on delivery",
+    text: "Pay 50% to start and the other 50% only when your report is in your hands. No interest and no extra charge.",
+    terms: ["Available on every audit plan.", "Payment by UPI or bank transfer against an invoice."],
+    cta: { label: "Book an audit", to: "/contact?kind=audit" },
+  },
+  {
+    id: "education",
+    code: "EDU15",
+    badge: "Schools and non-profits",
+    title: "15% off for schools and non-profits",
+    text: "Schools, coaching institutes run by trusts, charitable clinics and registered non-profits get 15% off any audit, all year.",
+    discount: 0.15,
+    terms: ["Proof of registration may be requested."],
+    cta: { label: "Claim this offer", to: "/contact?kind=audit&offer=EDU15" },
+  },
+  {
+    id: "referral",
+    code: "REFER2000",
+    badge: "Refer a business",
+    title: "₹2,000 off for you and for them",
+    text: "Introduce another business. When they book an audit, both of you get ₹2,000 off your next invoice with us.",
+    terms: ["Credited after the referred business pays its first invoice."],
+    cta: { label: "Refer a business", to: "/contact?kind=contact&offer=REFER2000" },
+  },
+  {
+    id: "guard-early",
+    code: "GUARD-EARLY",
+    badge: "Boswas Guard waitlist",
+    title: "Launch price locked for a year",
+    text: "Join the Guard waitlist now and keep the launch price for your first 12 months when it opens.",
+    terms: ["Joining the waitlist is free and does not commit you to subscribe."],
+    cta: { label: "Join the waitlist", to: "/guard" },
+  },
+];
+
+export const OFFER_RULES =
+  "Offers cannot be combined; we apply the one that saves you the most. Offers apply to CyberLab’s fees, not to third-party costs such as licences.";
+
+export const PAYMENT_TERMS = [
+  { title: "Fixed price, in writing", text: "Your quote lists the scope and the price. It changes only if you change the scope, and only after you agree." },
+  { title: "50% to start, 50% on delivery", text: "The second half is due when you receive the report, not before." },
+  { title: "UPI or bank transfer", text: "Paid against an invoice. Taxes, if applicable, are shown on your quote." },
+  { title: "Retest included", text: "One retest of fixed issues within 30 days is part of every audit." },
+];
+
+export const PRICING_FAQ = [
+  {
+    q: "How do you decide which plan I need?",
+    a: "By the number of staff, websites and locations. After the free outside check we confirm the plan and the exact scope in writing before you pay anything.",
+  },
+  {
+    q: "What is not included in an audit?",
+    a: "Fixing the problems (that is our Fix & Harden service, quoted separately), third-party licences, and on-site visits outside the agreed scope. Everything that is included is listed in your scope letter.",
+  },
+  {
+    q: "Will the audit make me “DPDP certified”?",
+    a: "No, and be careful of anyone who says so: there is no official DPDP certificate. The audit shows where you stand on the Act’s security duties and gives you evidence that you took reasonable steps, which is what the law asks for.",
+  },
+  {
+    q: "Are you CERT-In empanelled?",
+    a: "Not yet. If your regulator, bank or a government tender specifically requires a CERT-In empanelled auditor, tell us and we will say so plainly rather than take the work.",
+  },
+  {
+    q: "Can I use more than one offer?",
+    a: "One offer per engagement. If several apply to you, we use whichever saves you the most.",
+  },
+  {
+    q: "Can I pay monthly?",
+    a: "Audits are one-time engagements, paid in two halves. Boswas Guard, our monitoring service planned for mid-2027, will be a monthly subscription.",
+  },
+];
+
+/** `now` is null while a prerendered page is loading; offers count as live until we know the time. */
+export const isOfferActive = (offer, now) => !offer.endsAt || !now || Date.parse(offer.endsAt) > now;
+export const activeOffers = (now) => OFFERS.filter((offer) => isOfferActive(offer, now));
+export const findOffer = (code) => OFFERS.find((offer) => offer.code && offer.code === String(code || "").toUpperCase()) || null;
