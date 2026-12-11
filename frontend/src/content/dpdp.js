@@ -64,12 +64,16 @@ export const DPDP_FAQ = [
     a: "If you handle personal data of people in India in digital form — customer lists, patient files, student records, employee details — then yes. There is no general exemption for small businesses. The government has the power to exempt certain classes, including startups, from some provisions, but you should not plan on an exemption that has not been notified.",
   },
   {
+    q: "We are based outside India. Does it apply to us?",
+    a: "It can. The Act also covers businesses outside India that process personal data in connection with offering goods or services to people in India.",
+  },
+  {
     q: "What counts as personal data?",
     a: "Any data about a person who can be identified from it: names, phone numbers, email addresses, home addresses, Aadhaar and PAN numbers, health records, marks and attendance, CCTV footage, and so on. The Act covers data collected digitally and data collected on paper that is later digitised.",
   },
   {
     q: "Is 13 May 2027 definitely the date?",
-    a: "The Rules were notified on 13 November 2025 and the main provisions take effect eighteen months after publication. Most analyses give 13 May 2027; a few count it as 12 or 14 May. The government can also change timelines by notification. Our advice is to be ready by April 2027 and to check the official Gazette.",
+    a: "The Rules were notified on 13 November 2025 and the main provisions take effect eighteen months after publication. Most analyses give 13 May 2027; a few count it as 12 or 14 May. In January 2026 there were reports that the Government may shorten the window, but no amendment changing the dates had been notified when this page was last reviewed. Our advice is to be ready by April 2027 and to check the official Gazette.",
   },
   {
     q: "Do I need a Data Protection Officer?",
@@ -87,6 +91,23 @@ export const DPDP_FAQ = [
     q: "Is this page legal advice?",
     a: "No. It is a plain-language summary to help you get started. For decisions about your specific situation, read the Act and Rules or speak to a lawyer. We are happy to work alongside yours.",
   },
+];
+
+export const DPDP_TERMS = [
+  { term: "Data Principal", meaning: "The person the personal data is about, such as your customer, patient, student or employee." },
+  { term: "Data Fiduciary", meaning: "The business that decides why and how personal data is processed. Usually, that is you." },
+  { term: "Data Processor", meaning: "A vendor that processes personal data on your behalf, such as a cloud, CRM or payroll provider." },
+  { term: "Data Protection Board", meaning: "The digital regulator that handles complaints, breach reports and penalties. Appeals go to the Telecom Disputes Settlement and Appellate Tribunal." },
+  { term: "Consent Manager", meaning: "A registered platform people can use to give, manage and withdraw their consent." },
+  { term: "Significant Data Fiduciary", meaning: "A business the Government names for extra duties, such as a Data Protection Officer in India, yearly impact assessments and independent audits." },
+];
+
+// Official texts. The DPDP Rules, 2025 were published in the Gazette of India as G.S.R. 846(E) on 13 November 2025.
+export const DPDP_SOURCES = [
+  { label: "The Digital Personal Data Protection Act, 2023", publisher: "MeitY", href: "https://www.meity.gov.in/static/uploads/2024/06/2bf1f0e9f04e6fb4f8fef35e82c42aa5.pdf" },
+  { label: "Digital Personal Data Protection Act, 2023", publisher: "India Code", href: "https://www.indiacode.nic.in/handle/123456789/22037" },
+  { label: "Government notifies DPDP Rules, 14 November 2025", publisher: "Press Information Bureau", href: "https://www.pib.gov.in/PressReleasePage.aspx?PRID=2190014" },
+  { label: "DPDP Rules, 2025 notified: a citizen-centric framework, 17 November 2025", publisher: "PIB backgrounder", href: "https://static.pib.gov.in/WriteReadData/specificdocs/documents/2025/nov/doc20251117695301.pdf" },
 ];
 
 export const DPDP_FACTS = [

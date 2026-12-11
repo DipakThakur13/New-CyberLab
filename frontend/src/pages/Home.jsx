@@ -52,6 +52,8 @@ const ORGANISATION_JSON_LD = [
     image: `${SITE.url}/og-image.png`,
     description: SITE.description,
     email: SITE.email,
+    telephone: SITE.phone || undefined,
+    founder: { "@type": "Person", name: SITE.founder.name, url: SITE.founder.page },
     areaServed: { "@type": "Country", name: "India" },
     parentOrganization: { "@type": "Organization", name: SITE.parent.name, url: SITE.parent.url },
     sameAs: Object.values(SITE.social).filter(Boolean),
@@ -206,7 +208,14 @@ export default function Home() {
               </Button>
             </div>
             <ul className="mt-8 grid max-w-xl gap-x-6 gap-y-2 text-sm text-ink-200 sm:grid-cols-2">
-              {["Fixed prices from ₹15,000", "Written permission before every test", "Reports in plain language", "Pay half on delivery"].map((point) => (
+              {[
+                "Led by a Certified Ethical Hacker (CEH)",
+                "Written permission before every test",
+                "Fixed prices from ₹15,000",
+                "Reports in plain language",
+                "Pay half on delivery",
+                "Free retest after you fix",
+              ].map((point) => (
                 <li key={point} className="flex items-center gap-2">
                   <Check className="h-4 w-4 shrink-0 text-brand-400" aria-hidden="true" /> {point}
                 </li>
@@ -244,7 +253,7 @@ export default function Home() {
           <SectionHeading
             eyebrow="What we do"
             title="Find the problems. Fix them. Prove it."
-            lead="Three services cover what most small businesses need before the deadline. Each one has a fixed price and a clear deliverable."
+            lead="Most breaches start with weak passwords, exposed admin panels, old software or bad cloud settings. We find those gaps, explain them in plain language and help you close them."
           />
           <div className="mt-10 grid gap-6 lg:grid-cols-3">
             {mainServices.map((service) => (
@@ -252,7 +261,7 @@ export default function Home() {
                 <span className="inline-flex h-11 w-11 items-center justify-center rounded-xl bg-brand-100 text-brand-700 dark:bg-brand-500/15 dark:text-brand-300">
                   <service.icon className="h-5 w-5" aria-hidden="true" />
                 </span>
-                <h3 className="mt-5 text-xl font-bold">
+                <h3 className="mt-5 text-xl leading-snug font-bold">
                   <Link to={`/services#${service.id}`} className="after:absolute after:inset-0 after:rounded-2xl">{service.name}</Link>
                 </h3>
                 <p className="mt-2 leading-relaxed text-ink-600 dark:text-ink-300">{service.summary}</p>
@@ -261,7 +270,7 @@ export default function Home() {
             ))}
           </div>
           <p className="mt-8 text-ink-600 dark:text-ink-300">
-            Also: breach readiness, staff awareness training and Boswas Guard monitoring.{" "}
+            Also: cloud and configuration reviews, incident readiness, security awareness sessions, fixes and Boswas Guard monitoring.{" "}
             <Link to="/services" className="link">See all services</Link>
           </p>
         </Container>

@@ -53,10 +53,12 @@ export const AUDIT_PLANS = [
 
 export const OTHER_PRICES = [
   { name: "Free outside security check", price: "₹0", note: "Website and email domain, one-page report.", to: "/free-check" },
-  { name: "DPDP Readiness Assessment", price: "Fixed quote", note: "Depends on how many systems hold personal data.", to: "/services#dpdp-readiness" },
+  { name: "Penetration testing (VAPT)", price: "Fixed quote", note: "By the size of the app, API or network in scope.", to: "/services#vapt" },
+  { name: "DPDP Readiness", price: "Fixed quote", note: "Depends on how many systems hold personal data.", to: "/services#dpdp-readiness" },
+  { name: "Cloud & Configuration Review", price: "Fixed quote", note: "By number of cloud and SaaS accounts.", to: "/services#cloud-review" },
   { name: "Fix & Harden", price: "Fixed quote", note: "Priced per agreed fix list after the audit.", to: "/services#fix-and-harden" },
-  { name: "Breach Readiness", price: "Fixed quote", note: "Incident plan, reporting pack and drill.", to: "/services#breach-readiness" },
-  { name: "Staff Awareness Training", price: "Fixed quote", note: "By team size.", to: "/services#staff-training" },
+  { name: "Incident Readiness", price: "Fixed quote", note: "Response plan, notification templates and exercise.", to: "/services#incident-readiness" },
+  { name: "Security Awareness", price: "Fixed quote", note: "By team size.", to: "/services#awareness" },
   { name: "Boswas Guard", price: "Planned ₹2,000–₹10,000 / month", note: "Weekly monitoring. Waitlist open.", to: "/guard" },
 ];
 
@@ -140,7 +142,7 @@ export const PRICING_FAQ = [
   },
   {
     q: "What is not included in an audit?",
-    a: "Fixing the problems (that is our Fix & Harden service, quoted separately), third-party licences, and on-site visits outside the agreed scope. Everything that is included is listed in your scope letter.",
+    a: "Fixing the problems (that is our Fix & Harden service, quoted separately), a full penetration test of a custom web app or API (that is VAPT, quoted by scope), third-party licences, and on-site visits outside the agreed scope. Everything that is included is listed in your scope letter.",
   },
   {
     q: "Will the audit make me “DPDP certified”?",

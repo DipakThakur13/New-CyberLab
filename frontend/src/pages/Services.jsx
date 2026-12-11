@@ -3,7 +3,7 @@ import { CtaBand } from "../components/CtaBand.jsx";
 import { Button } from "../components/ui/Button.jsx";
 import { Badge, Card, Container, PageHero, Section, SectionHeading } from "../components/ui/Layout.jsx";
 import { SITE } from "../config/site.js";
-import { PROCESS, SERVICES } from "../content/services.js";
+import { PROCESS, SERVICES, serviceLabel } from "../content/services.js";
 import { Seo } from "../lib/head.jsx";
 
 const JSON_LD = {
@@ -33,6 +33,7 @@ function ServiceBlock({ service, flip }) {
             <span className="inline-flex h-12 w-12 items-center justify-center rounded-xl bg-brand-100 text-brand-700 dark:bg-brand-500/15 dark:text-brand-300">
               <service.icon className="h-6 w-6" aria-hidden="true" />
             </span>
+            <span className="font-mono text-xs font-semibold tracking-[0.14em] text-ink-500 dark:text-ink-400">{service.code}</span>
             {service.badge && <Badge tone="amber">{service.badge}</Badge>}
           </div>
           <h2 className="mt-5 text-3xl font-bold">{service.name}</h2>
@@ -98,19 +99,19 @@ export default function Services() {
   return (
     <>
       <Seo
-        title="Security audit, DPDP readiness and remediation services"
-        description="Security audits, DPDP readiness assessments, fixes, breach preparation and staff training for Indian small businesses. Fixed prices, plain-language reports, written permission before every test."
+        title="Security audit, VAPT and DPDP readiness services"
+        description="Security audits, penetration testing (VAPT), DPDP readiness, cloud reviews, incident readiness and security awareness for Indian small businesses. Fixed prices, plain-language reports, written permission before every test."
         jsonLd={JSON_LD}
       />
       <PageHero
         eyebrow="Services"
         title="Everything a small business needs to be secure and DPDP-ready"
-        lead="Start with an audit to find the problems, let us fix them, and keep watch afterwards. Every service has a fixed price and a written scope."
+        lead="Practical security for businesses without a security team. Start with an audit to find the gaps, let us close them, and keep watch afterwards. Every service has a fixed price and a written scope."
       >
         <nav aria-label="Services on this page" className="flex flex-wrap gap-2">
           {SERVICES.map((service) => (
             <a key={service.id} href={`#${service.id}`} className="rounded-full border border-white/15 bg-white/5 px-3.5 py-1.5 text-sm font-medium text-ink-100 transition hover:bg-white/10">
-              {service.name}
+              {serviceLabel(service)}
             </a>
           ))}
         </nav>

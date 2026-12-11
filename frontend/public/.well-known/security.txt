@@ -1,5 +1,5 @@
 # Found a security problem on this site? Thank you — please tell us.
-Contact: mailto:cyberlab.boswas@gmail.com
+Contact: mailto:contact@boswas.co.in
 Expires: 2027-12-01T00:00:00.000Z
 Preferred-Languages: en, hi
 Canonical: https://cyberlab.boswas.co.in/.well-known/security.txt

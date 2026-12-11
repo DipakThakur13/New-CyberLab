@@ -44,6 +44,7 @@ export function headTags(meta) {
     meta.canonical && { tag: "meta", attrs: { property: "og:url", content: meta.canonical } },
     { tag: "meta", attrs: { property: "og:image", content: meta.image } },
     { tag: "meta", attrs: { name: "twitter:card", content: "summary_large_image" } },
+    SITE.xHandle && { tag: "meta", attrs: { name: "twitter:site", content: SITE.xHandle } },
     { tag: "meta", attrs: { name: "twitter:title", content: meta.title } },
     { tag: "meta", attrs: { name: "twitter:description", content: meta.description } },
     { tag: "meta", attrs: { name: "twitter:image", content: meta.image } },

@@ -8,19 +8,29 @@ export const SITE = {
     "CyberLab audits your website, email, network and laptops, fixes what is exposed, and gets your business ready for India's DPDP Act — in plain language, at small-business prices.",
   locale: "en_IN",
 
-  // Public contact details. Leave phone/whatsapp empty to hide them.
-  email: "cyberlab.boswas@gmail.com",
-  phone: "",
+  // Public contact details, the same ones Boswas Group publishes on its own
+  // website. Leave phone/whatsapp empty to hide them.
+  email: "contact@boswas.co.in",
+  phone: "+91 94722 03795",
   whatsapp: "",
-  responseTime: "one working day",
+  responseTime: "1–2 business days",
 
-  parent: { name: "Boswas Group", url: "https://boswas.co.in" },
-  founder: { name: "Dipak Kumar", linkedin: "https://www.linkedin.com/in/thakurdipak/" },
-  social: {
-    linkedin: "https://www.linkedin.com/company/boswas-group",
-    github: "https://github.com/DipakThakur13",
-    x: "https://x.com/DipakThakur_13",
+  // Use the www address: the bare boswas.co.in does not answer.
+  parent: { name: "Boswas Group", url: "https://www.boswas.co.in" },
+  founder: {
+    name: "Dipak Kumar",
+    credential: "Certified Ethical Hacker (CEH)",
+    education: "B.Tech Computer Science and Engineering (Cybersecurity), Bennett University",
+    page: "https://www.boswas.co.in/founder",
+    linkedin: "https://www.linkedin.com/in/thakurdipak/",
   },
+  social: {
+    linkedin: "https://www.linkedin.com/company/boswasgroup",
+    github: "https://github.com/DipakThakur13",
+    x: "https://x.com/BoswasGroup",
+  },
+  xHandle: "@BoswasGroup",
+  boswasOs: { page: "https://www.boswas.co.in/boswas-os", source: "https://github.com/DipakThakur13/Boswas-OS" },
 };
 
 // The date from which the main DPDP duties (notice, consent, security

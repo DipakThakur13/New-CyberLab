@@ -3,7 +3,7 @@ import { Container, PageHero, Section } from "../components/ui/Layout.jsx";
 import { SITE } from "../config/site.js";
 import { Seo } from "../lib/head.jsx";
 
-const UPDATED = "10 December 2026";
+const UPDATED = "11 December 2026";
 
 function LegalPage({ title, lead, children }) {
   return (

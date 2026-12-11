@@ -6,7 +6,7 @@ import { Button } from "../components/ui/Button.jsx";
 import { Faq, faqJsonLd } from "../components/ui/Faq.jsx";
 import { Badge, Card, Container, PageHero, SectionHeading } from "../components/ui/Layout.jsx";
 import { DPDP_DEADLINE_LABEL, SITE } from "../config/site.js";
-import { DPDP_CHECKLIST, DPDP_DUTIES, DPDP_FAQ, DPDP_PENALTIES, DPDP_SAFEGUARDS, DPDP_TIMELINE } from "../content/dpdp.js";
+import { DPDP_CHECKLIST, DPDP_DUTIES, DPDP_FAQ, DPDP_PENALTIES, DPDP_SAFEGUARDS, DPDP_SOURCES, DPDP_TERMS, DPDP_TIMELINE } from "../content/dpdp.js";
 import { cx } from "../lib/format.js";
 import { Seo } from "../lib/head.jsx";
 
@@ -17,7 +17,9 @@ const SECTIONS = [
   ["safeguards", "Security safeguards"],
   ["penalties", "Penalties"],
   ["checklist", "12-step checklist"],
+  ["terms", "Key terms"],
   ["faq", "Questions"],
+  ["sources", "Sources"],
 ];
 
 const JSON_LD = [
@@ -29,7 +31,7 @@ const JSON_LD = [
     author: { "@type": "Organization", name: SITE.name, url: SITE.url },
     publisher: { "@type": "Organization", name: SITE.name, url: SITE.url },
     mainEntityOfPage: `${SITE.url}/dpdp`,
-    dateModified: "2026-12-10",
+    dateModified: "2026-12-11",
   },
   faqJsonLd(DPDP_FAQ),
 ];
@@ -96,11 +98,8 @@ export default function Dpdp() {
               <Scale className="mt-0.5 h-5 w-5 shrink-0 text-amber-600 dark:text-amber-300" aria-hidden="true" />
               <p className="text-sm leading-relaxed text-amber-950 dark:text-amber-100">
                 This page is general information, not legal advice. It reflects the Act and the Rules as notified; the government can amend
-                them. For decisions about your business, read the official texts published by{" "}
-                <a href="https://www.meity.gov.in/" target="_blank" rel="noopener noreferrer" className="font-semibold underline underline-offset-2">
-                  MeitY <ExternalLink className="inline h-3 w-3" aria-hidden="true" />
-                </a>{" "}
-                or speak to a lawyer.
+                them. For decisions about your business, read the <a href="#sources" className="font-semibold underline underline-offset-2">official texts</a>{" "}
+                or speak to a qualified lawyer. Last reviewed 11 December 2026.
               </p>
             </Card>
           </section>
@@ -223,11 +222,41 @@ export default function Dpdp() {
             </div>
           </section>
 
+          <section id="terms" className="scroll-mt-28">
+            <SectionHeading eyebrow="Key terms" title="The words the law uses" />
+            <dl className="mt-8 divide-y divide-ink-200 rounded-2xl border border-ink-200 bg-white dark:divide-ink-800 dark:border-ink-800 dark:bg-ink-900">
+              {DPDP_TERMS.map((item) => (
+                <div key={item.term} className="grid gap-1 px-5 py-4 sm:grid-cols-[14rem_1fr] sm:gap-6">
+                  <dt className="font-display font-semibold text-ink-900 dark:text-white">{item.term}</dt>
+                  <dd className="leading-relaxed text-ink-600 dark:text-ink-300">{item.meaning}</dd>
+                </div>
+              ))}
+            </dl>
+          </section>
+
           <section id="faq" className="scroll-mt-28">
             <SectionHeading eyebrow="Questions" title="What small businesses ask about DPDP" />
             <div className="mt-8">
               <Faq items={DPDP_FAQ} />
             </div>
+          </section>
+
+          <section id="sources" className="scroll-mt-28">
+            <SectionHeading eyebrow="Sources" title="Read the official texts" lead="This guide is based on the Act, the Rules and the Government’s own summaries. The DPDP Rules, 2025 were published in the Gazette of India as G.S.R. 846(E) on 13 November 2025." />
+            <ul className="mt-8 space-y-3">
+              {DPDP_SOURCES.map((source) => (
+                <li key={source.href}>
+                  <a href={source.href} target="_blank" rel="noopener noreferrer" className="group flex items-start justify-between gap-4 rounded-xl border border-ink-200 bg-white px-5 py-4 transition hover:border-brand-400/60 dark:border-ink-800 dark:bg-ink-900">
+                    <span>
+                      <span className="block font-semibold text-ink-900 dark:text-white">{source.label}</span>
+                      <span className="mt-0.5 block text-sm text-ink-500 dark:text-ink-400">{source.publisher}</span>
+                    </span>
+                    <ExternalLink className="mt-1 h-4 w-4 shrink-0 text-ink-400 transition group-hover:text-brand-600" aria-hidden="true" />
+                    <span className="sr-only">(opens in a new tab)</span>
+                  </a>
+                </li>
+              ))}
+            </ul>
           </section>
         </div>
       </Container>

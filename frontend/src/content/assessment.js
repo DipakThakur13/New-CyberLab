@@ -67,7 +67,7 @@ export const QUESTIONS = [
     id: "breach-plan", area: "Breach response", weight: 3,
     q: "Do you have a written plan for a data breach, including who informs the Data Protection Board and affected people within 72 hours?",
     fix: "Write a one-page incident plan and prepare notification drafts in advance.",
-    service: "breach-readiness",
+    service: "incident-readiness",
   },
   {
     id: "vendors", area: "Vendors", weight: 1,
@@ -85,7 +85,7 @@ export const QUESTIONS = [
     id: "training", area: "People", weight: 1,
     q: "Have your staff had any training on phishing and handling customer data in the last year?",
     fix: "Run a one-hour awareness session and keep the attendance record.",
-    service: "staff-training",
+    service: "awareness",
   },
 ];
 
