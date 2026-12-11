@@ -29,16 +29,23 @@ export function imageUrl(source, width, fallback) {
   return typeof fallback === "string" && /^https:\/\//.test(fallback) ? fallback : null;
 }
 
+// Some articles were published without a date or a summary. Fall back to the
+// day the article was created and to the opening of its text, so every card
+// and every search result has both.
 const POST_FIELDS = `
-  _id, title, "slug": slug.current, summary, publishedAt, readTime, mainImage, externalImageUrl,
+  _id, title, "slug": slug.current, readTime, mainImage, externalImageUrl,
+  "publishedAt": coalesce(publishedAt, _createdAt),
+  "summary": coalesce(summary, array::join(string::split(pt::text(body), "")[0...180], "") + "…"),
   "author": author->{ name },
   "categories": categories[]->{ _id, title, "slug": coalesce(slug.current, _id) }
 `;
+const NEWEST_FIRST = `order(coalesce(publishedAt, _createdAt) desc)`;
 
 export const QUERIES = {
-  posts: `*[_type == "post" && defined(slug.current)] | order(publishedAt desc)[$start...$end]{ ${POST_FIELDS} }`,
-  post: `*[_type == "post" && slug.current == $slug][0]{ ${POST_FIELDS}, body, _updatedAt, "seo": seo{ metaTitle, metaDescription } }`,
+  posts: `*[_type == "post" && defined(slug.current)] | ${NEWEST_FIRST}[$start...$end]{ ${POST_FIELDS} }`,
+  // "lead" is the summary the author actually wrote; it is shown above the article only when it exists.
+  post: `*[_type == "post" && slug.current == $slug][0]{ ${POST_FIELDS}, "lead": summary, body, _updatedAt, "seo": seo{ metaTitle, metaDescription } }`,
   postsByCategory: `*[_type == "post" && defined(slug.current) && count(categories[@->slug.current == $slug || @._ref == $slug]) > 0]
-    | order(publishedAt desc)[0...60]{ ${POST_FIELDS} }`,
+    | ${NEWEST_FIRST}[0...60]{ ${POST_FIELDS} }`,
   category: `*[_type == "category" && (slug.current == $slug || _id == $slug)][0]{ title, description }`,
 };

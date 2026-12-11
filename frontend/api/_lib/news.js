@@ -8,11 +8,11 @@ const FETCH_TIMEOUT_MS = 6500;
 const MAX_FEED_BYTES = 3 * 1024 * 1024;
 const MAX_AGE_DAYS = 21;
 const MAX_PER_SOURCE = 25;
-const MAX_ITEMS = 160;
+const MAX_ITEMS = 200;
 const USER_AGENT = "CyberLabNews/2.0 (+https://cyberlab.boswas.co.in/news)";
 
-async function fetchFeed(feed, fetchImpl) {
-  const res = await fetchImpl(feed.url, {
+async function fetchFeed(url, fetchImpl) {
+  const res = await fetchImpl(url, {
     redirect: "follow",
     signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
     headers: {
@@ -29,11 +29,22 @@ async function fetchFeed(feed, fetchImpl) {
 }
 
 const fingerprint = (title) => title.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+const timeOf = (entry) => (entry.publishedAt ? Date.parse(entry.publishedAt) : 0);
+
+/** A publisher can offer several feeds. It counts as available when at least one of them answers. */
+async function readPublisher(feed, fetchImpl, now) {
+  const addresses = (feed.urls || [feed.url]).map((entry) => (typeof entry === "string" ? { url: entry } : entry));
+  const parts = await Promise.allSettled(
+    addresses.map(async ({ url, topic }) => parseFeed(await fetchFeed(url, fetchImpl), { now }).map((entry) => ({ ...entry, hint: topic }))),
+  );
+  const good = parts.filter((part) => part.status === "fulfilled");
+  if (!good.length) throw parts[0].reason;
+  // Newest first, so the per-publisher cap keeps the latest stories whichever feed they came from.
+  return good.flatMap((part) => part.value).sort((a, b) => timeOf(b) - timeOf(a));
+}
 
 export async function collectNews(feeds, { fetchImpl = fetch, now = Date.now() } = {}) {
-  const settled = await Promise.allSettled(
-    feeds.map(async (feed) => parseFeed(await fetchFeed(feed, fetchImpl), { now })),
-  );
+  const settled = await Promise.allSettled(feeds.map((feed) => readPublisher(feed, fetchImpl, now)));
 
   const oldest = now - MAX_AGE_DAYS * 86_400_000;
   const seenUrls = new Set();
@@ -49,9 +60,10 @@ export async function collectNews(feeds, { fetchImpl = fetch, now = Date.now() }
       source.error = result.reason?.name === "TimeoutError" ? "timeout" : "unavailable";
       return;
     }
+    const cap = feed.max || MAX_PER_SOURCE;
     for (const entry of result.value) {
-      if (source.count >= MAX_PER_SOURCE) break;
-      const tags = classify(entry, feed);
+      if (source.count >= cap) break;
+      const tags = classify(entry, entry.hint);
       if (!feed.focused && !tags.relevant) continue;
       const time = entry.publishedAt ? Date.parse(entry.publishedAt) : null;
       if (time !== null && time < oldest) continue;

@@ -87,9 +87,39 @@ describe("classify", () => {
     expect(classify({ title: "Scrap dealers celebrate patchwork quilts" }).topics).toEqual([]);
     expect(classify({ title: "New smartphone launched with bigger battery" }).relevant).toBe(false);
   });
-  it("treats every story from an Indian publisher as India news", () => {
-    expect(classify({ title: "Bank customers lose savings to phishing" }, { region: "india" }).india).toBe(true);
-    expect(classify({ title: "Bank customers lose savings to phishing" }, { region: "global" }).india).toBe(false);
+  it("needs a security-specific word before calling a story relevant", () => {
+    // Real headlines from a mixed-subject outlet: generic crime, court and business words are not enough.
+    for (const title of [
+      "Trump Signs Executive Order Urging States to Try Violent Juvenile Offenders as Adults",
+      "Lawyers Dispute Rs 858 Crore Fee Split After Copyright Settlement in Court",
+      "Police Arrest Three After Jewellery Shop Robbery; Suspects Charged",
+      "Regulator Fines Airline Over Compliance Lapses",
+    ]) expect(classify({ title }).relevant, title).toBe(false);
+    for (const title of [
+      "I4C Arrests 49 Suspects in Eight-State Crackdown on Fake APK Cyber Fraud Networks",
+      "Over 2,700 Organizations Hit by Attacks Exploiting Critical Microsoft IIS Flaw",
+      "RBI Panel Sets 2029 Deadline for Banks to Adopt Quantum-Safe Security Systems",
+      "DPDP compliance is a continuous journey, not a one-time milestone",
+    ]) expect(classify({ title }).relevant, title).toBe(true);
+  });
+  it("decides India relevance from the story itself, not from where the publisher is based", () => {
+    expect(classify({ title: "Bank customers lose savings to phishing" }).india).toBe(false);
+    expect(classify({ title: "Australia Post cyberattack exposes personal data of 5 million customers" }).india).toBe(false);
+    expect(classify({ title: "Pune police bust UPI fraud ring, recover ₹2 crore" }).india).toBe(true);
+    expect(classify({ title: "CERT-In warns of new Android malware" }).india).toBe(true);
+  });
+  it("adds the topic of a single-topic feed and ignores unknown hints", () => {
+    expect(classify({ title: "LG Energy Solution halts production at its facilities" }, "cybercrime").topics).toEqual(["cybercrime"]);
+    expect(classify({ title: "Retailer confirms data breach" }, "breach").topics).toEqual(["breach"]);
+    expect(classify({ title: "Quarterly results announced" }, "not-a-topic").topics).toEqual([]);
+    expect(classify({ title: "Hackers claim cyberattack on port operator" }).topics).toContain("cybercrime");
+  });
+  it("ignores a publisher's section names when choosing topics, but uses them for India", () => {
+    const patch = { title: "Vendor ships fix for server bug", summary: "", categories: ["Cyber Crime", "India"] };
+    expect(classify(patch).topics).toEqual([]);
+    expect(classify(patch).india).toBe(true);
+    expect(classify({ title: "Fake Call Centre Exposed in Varanasi, 10 Youths Rescued" })).toMatchObject({ india: true });
+    expect(classify({ title: "Fake Call Centre Exposed in Varanasi, 10 Youths Rescued" }).topics).toContain("cybercrime");
   });
 });
 
@@ -119,6 +149,28 @@ describe("collectNews", () => {
     expect(news.items.filter((i) => i.sourceId === "b").map((i) => i.title)).toEqual(["MeitY clarifies DPDP breach-reporting timeline"]);
     expect(news.items.every((i) => /^[a-f0-9]{16}$/.test(i.id) && /^https:\/\//.test(i.url))).toBe(true);
     expect(news.topics.map((t) => t.id)).toEqual(["cybercrime", "breach", "ransomware", "vulnerability", "policy"]);
+  });
+
+  it("merges several feeds from one publisher, newest first, and survives one of them failing", async () => {
+    const publisher = [{
+      id: "multi", name: "Multi", site: "https://adv.example.org", region: "india", focused: true,
+      urls: ["https://adv.example.org/atom", { url: "https://news.example.com/rss", topic: "breach" }, "https://down.example.net/rss"],
+    }];
+    const news = await collectNews(publisher, { fetchImpl, now: NOW });
+    expect(news.sources[0]).toMatchObject({ id: "multi", ok: true, count: 6 });
+    // The feeds are interleaved by date: the RSS story clamped to "now", then the two Atom stories (9 and 8 Dec, 06:00), then RSS (8 Dec, 05:00).
+    expect(news.items.slice(0, 4).map((i) => i.title.slice(0, 15))).toEqual(["Story dated in ", "MeitY clarifies", "New smartphone ", "Ransomware gang"]);
+    const fromRss = news.items.find((i) => i.title.startsWith("Delhi Police"));
+    expect(fromRss.topics).toEqual(expect.arrayContaining(["breach", "cybercrime"]));
+    expect(fromRss.india).toBe(true);
+    expect(news.items.find((i) => i.title.startsWith("Ransomware gang")).india).toBe(false);
+  });
+
+  it("honours a per-publisher cap", async () => {
+    const capped = [{ ...feeds[0], max: 2 }];
+    const news = await collectNews(capped, { fetchImpl, now: NOW });
+    expect(news.sources[0].count).toBe(2);
+    expect(news.items).toHaveLength(2);
   });
 
   it("reports failure when every feed is down", async () => {

@@ -35,8 +35,10 @@ function ReadingProgress() {
   );
 }
 
+/** Words in the article, counting code samples too: a tutorial that is mostly commands still takes time to read. */
 function wordCount(body) {
-  return (body || []).reduce((total, block) => total + (block._type === "block" ? blockText(block).split(/\s+/).filter(Boolean).length : 0), 0);
+  const words = (text) => String(text || "").split(/\s+/).filter(Boolean).length;
+  return (body || []).reduce((total, block) => total + (block._type === "block" ? words(blockText(block)) : block._type === "codeBlock" ? words(block.code) : 0), 0);
 }
 
 export default function Post() {
@@ -119,7 +121,7 @@ export default function Post() {
               ))}
             </div>
             <h1 className="mt-4 text-4xl leading-[1.12] font-bold text-balance sm:text-5xl">{post.title}</h1>
-            {post.summary && <p className="mt-5 text-xl leading-relaxed text-ink-600 dark:text-ink-300">{post.summary}</p>}
+            {post.lead && <p className="mt-5 text-xl leading-relaxed text-ink-600 dark:text-ink-300">{post.lead}</p>}
             <div className="mt-6 flex flex-wrap items-center gap-x-5 gap-y-2 text-sm text-ink-500 dark:text-ink-400">
               {post.author?.name && <span className="font-semibold text-ink-800 dark:text-ink-100">{post.author.name}</span>}
               {post.publishedAt && (

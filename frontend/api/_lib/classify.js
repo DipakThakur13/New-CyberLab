@@ -8,11 +8,12 @@ export const TOPICS = [
     id: "cybercrime",
     label: "Cybercrime & fraud",
     test: rx([
-      "cyber ?crimes?", "cyber ?criminals?", "cyber ?fraud", "fraud(?:s|sters?)?", "scam(?:s|mers?|med)?", "phishing", "smishing", "vishing",
+      "cyber ?crimes?", "cyber ?criminals?", "cyber ?fraud", "cyber[- ]?attacks?", "hack(?:ers?|ed|ing)", "fraud(?:s|sters?)?", "scam(?:s|mers?|med)?", "phishing", "smishing", "vishing",
       "digital arrest", "sextortion", "extortion", "arrest(?:s|ed)?", "police", "sentenced", "indicted", "charged", "convicted",
       "pleads? guilty", "money launder(?:ing|ed)", "mule accounts?", "sim swap(?:ping)?", "upi fraud", "investment scam", "romance scam",
       "pig butchering", "dark ?web", "darknet", "crypto(?:currency)? (?:theft|heist|scam)", "stolen funds", "duped", "cheated",
-      "i4c", "interpol", "europol", "fbi", "cbi", "takedown", "seized", "busted", "racket", "impersonat(?:e|es|ed|ing|ion)", "deepfake(?:s)?",
+      "i4c", "interpol", "europol", "fbi", "cbi", "takedown", "seized", "busted", "raided", "racket", "ponzi", "fake call cent(?:re|er)s?",
+      "call cent(?:re|er) (?:scam|fraud|racket)s?", "impersonat(?:e|es|ed|ing|ion)", "deepfake(?:s)?",
     ]),
   },
   {
@@ -30,7 +31,7 @@ export const TOPICS = [
     test: rx([
       "ransomware", "malware", "trojan(?:s)?", "botnet(?:s)?", "info-?stealer(?:s)?", "stealer", "spyware", "backdoor(?:s|ed)?",
       "worm", "wiper", "rootkit", "keylogger", "remote access trojan", "lockbit", "akira", "blackcat", "clop",
-      "cryptominer", "cryptojacking", "malicious (?:app|apps|package|packages|extension|extensions|npm|pypi)", "supply[- ]chain attack",
+      "cryptominer", "cryptojacking", "malicious (?:code|app|apps|package|packages|extension|extensions|npm|pypi)", "supply[- ]chain attack",
     ]),
   },
   {
@@ -59,19 +60,43 @@ const INDIA = rx([
   "gurugram", "gurgaon", "ahmedabad", "jaipur", "lucknow", "kerala", "karnataka", "maharashtra", "telangana", "tamil nadu",
   "gujarat", "uttar pradesh", "haryana", "punjab", "bihar", "jharkhand", "odisha", "assam", "rajasthan", "madhya pradesh",
   "cert-in", "meity", "rbi", "sebi", "npci", "upi", "aadhaar", "i4c", "cbi", "dpdp", "crore", "lakh", "₹", "rs\\.?", "rupees?",
-  "jamtara", "mewat", "digital arrest", "uidai", "nasscom", "dsci", "irdai", "trai",
+  "jamtara", "mewat", "digital arrest", "uidai", "nasscom", "dsci", "irdai", "trai", "ncrp", "sim[- ]binding",
+  "west bengal", "andhra pradesh", "chhattisgarh", "uttarakhand", "himachal", "kashmir", "goa", "chandigarh", "indore", "bhopal",
+  "surat", "nagpur", "patna", "varanasi", "bhubaneswar", "kochi", "thiruvananthapuram", "visakhapatnam", "coimbatore", "ludhiana",
+  "agra", "kanpur", "nashik", "thane", "ghaziabad", "faridabad", "ranchi", "raipur", "guwahati", "dehradun", "mysuru", "mangaluru",
+  "vadodara", "rajkot", "amritsar", "jodhpur", "meerut", "prayagraj", "madurai", "vijayawada", "cyberabad",
+  "sbi", "hdfc", "icici", "paytm", "phonepe", "enforcement directorate", "lok sabha", "rajya sabha", "sanchar saathi", "cyber cell",
 ]);
 
-const GENERIC_SECURITY = rx([
-  "cyber[a-z]*", "hack(?:s|er|ers|ed|ing)?", "infosec", "security (?:breach|incident|flaw|risk|researchers?|firm|team)",
-  "encryption", "encrypted", "password(?:s)?", "passkey(?:s)?", "two-factor", "2fa", "mfa", "ddos", "spoof(?:ing|ed)?",
-  "privacy", "surveillance", "threat actors?", "apt\\d*", "nation-state", "espionage", "otp", "kyc fraud", "identity theft",
+// Words that, on their own, mark a story as being about security or privacy.
+// Used to pick the relevant stories out of outlets that also cover general
+// news, where words like "police", "court" or "fine" prove nothing.
+const CYBER_CORE = rx([
+  "cyber[a-z-]*", "hack(?:s|er|ers|ed|ing)?", "infosec", "phishing", "smishing", "vishing",
+  "malware", "ransomware", "spyware", "trojans?", "botnets?", "info-?stealers?", "backdoors?",
+  "data breach(?:es)?", "data leak(?:s|ed)?", "breach(?:es|ed)?", "leaked", "stolen data", "data theft",
+  "vulnerabilit(?:y|ies)", "cve-\\d{4}-\\d{3,7}", "zero[- ]days?", "exploit(?:s|ed|ing|ation)?", "flaws?", "security (?:patch|update|breach|incident|risk|researchers?|systems?|standards?|firm|team)",
+  "encryption", "encrypted", "quantum-safe", "passwords?", "passkeys?", "two-factor", "2fa", "mfa", "otp", "ddos", "spoof(?:ing|ed)?",
+  "digital arrest", "online (?:fraud|scam)s?", "upi fraud", "sim swap(?:ping)?", "kyc fraud", "fake apk", "apk", "mule accounts?",
+  "scam(?:s|mers?)?", "fraudsters?", "deepfakes?", "dark ?web", "darknet", "identity theft", "impersonat(?:e|es|ed|ing|ion)",
+  "data protection", "dpdp", "privacy", "personal data", "surveillance", "cert-in", "i4c", "threat actors?", "nation-state", "espionage",
 ]);
 
-export function classify({ title = "", summary = "", categories = [] }, feed = {}) {
-  const haystack = `${title} ${summary} ${categories.join(" ")}`;
+/**
+ * @param hint  topic id for stories that come from a single-topic feed
+ *
+ * A story counts as India news only when its own text says so. Indian
+ * publishers cover plenty of foreign incidents, so where the publisher is
+ * based proves nothing about the story.
+ */
+export function classify({ title = "", summary = "", categories = [] }, hint) {
+  // Topics come from the story's own words. A publisher's section names are
+  // left out: a site that files everything under "Cyber Crime" would otherwise
+  // turn every patch notice into a crime story.
+  const haystack = `${title} ${summary}`;
   const topics = TOPICS.filter((t) => t.test.test(haystack)).map((t) => t.id);
-  const india = feed.region === "india" || INDIA.test(haystack);
-  const relevant = topics.length > 0 || GENERIC_SECURITY.test(haystack);
+  if (hint && TOPICS.some((t) => t.id === hint) && !topics.includes(hint)) topics.unshift(hint);
+  const india = INDIA.test(`${haystack} ${categories.join(" ")}`);
+  const relevant = CYBER_CORE.test(haystack);
   return { topics, india, relevant };
 }

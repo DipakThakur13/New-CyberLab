@@ -32,8 +32,10 @@ async function write(relative, contents) {
 async function fetchPosts({ projectId, dataset, apiVersion }) {
   if (!projectId) return [];
   const query = `*[_type == "post" && defined(slug.current) && !(_id in path("drafts.**"))]
-    | order(publishedAt desc)[0...500]{
-      "slug": slug.current, title, summary, publishedAt, _updatedAt,
+    | order(coalesce(publishedAt, _createdAt) desc)[0...500]{
+      "slug": slug.current, title, _updatedAt,
+      "publishedAt": coalesce(publishedAt, _createdAt),
+      "summary": coalesce(summary, array::join(string::split(pt::text(body), "")[0...180], "") + "…"),
       "author": author->name,
       "image": coalesce(mainImage.asset->url, externalImageUrl),
       "seoTitle": seo.metaTitle, "seoDescription": seo.metaDescription

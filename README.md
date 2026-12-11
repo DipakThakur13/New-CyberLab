@@ -12,7 +12,7 @@ Live at **https://cyberlab.boswas.co.in**
 
 ## What the site does
 
-- **Company pages**: services, pricing and offers, DPDP Act guide, partner programme, Boswas Guard waitlist, about, contact, legal.
+- **Company pages**: services, pricing and offers, DPDP Act guide, partner programme, Boswas Guard waitlist, about, contact, legal. Service names, contact details and the founder's credentials match the [Boswas Group website](https://www.boswas.co.in).
 - **Cyber news** (`/news`): live cybercrime and security headlines merged from public RSS feeds of Indian and international publishers, sorted into topics.
 - **Free instant check** (`/free-check`): a visitor types a domain and gets a plain-language report on HTTPS, security headers, SPF and DMARC. Passive only.
 - **DPDP readiness self-check** (`/dpdp/readiness-check`): 13 questions, scored in the browser.
@@ -72,6 +72,10 @@ Until `SANITY_WRITE_TOKEN` (or the webhook) is set, the forms cannot deliver. Th
 
 After changing a schema in `studio/`, run `npm run deploy` there to update the hosted studio.
 
+### Articles and local development
+
+The browser reads articles straight from Sanity, and Sanity only answers websites on its allow-list. At the moment that list holds `https://cyberlab.boswas.co.in` only, so on `localhost` and on Vercel preview addresses the article pages show "could not be loaded". To see articles locally, add `http://localhost:5173` (and `http://localhost:4173` for `npm run preview`) under **API → CORS origins** in the Sanity project settings. Do not tick "Allow credentials".
+
 ## How the pieces work
 
 ### Prerendering
@@ -83,7 +87,7 @@ After changing a schema in `studio/`, run `npm run deploy` there to update the h
 
 ### Cyber news (`api/news.js`)
 
-Fetches every feed in `api/_lib/feeds.js` in parallel with a timeout, converts each item to plain text, drops duplicates, tags topics by keyword and returns one newest-first list. A feed that is down or slow is skipped and shown as "unavailable"; the rest still appear. The response is cached by the CDN for 10 minutes, so publishers are contacted a few times an hour at most. Only the headline, a short excerpt and a link to the original are shown, with the publisher named.
+Fetches every feed in `api/_lib/feeds.js` in parallel with a timeout, converts each item to plain text, drops duplicates, tags topics by keyword and returns one newest-first list. A publisher can have several feeds (for example its cybercrime and data-breach sections). A story is marked as India news only when its own text says so, not because of where the publisher is based. A feed that is down or slow is skipped and shown as "unavailable"; the rest still appear. All eleven publishers were fetched successfully on 11 December 2026. The response is cached by the CDN for 10 minutes, so publishers are contacted a few times an hour at most. Only the headline, a short excerpt and a link to the original are shown, with the publisher named.
 
 ### Instant check (`api/check.js`)
 
@@ -113,6 +117,6 @@ A short list of things only the business can decide:
 - [ ] Confirm the **prices and offers** in `frontend/src/content/pricing.js`. The audit prices follow the ₹15,000–₹50,000 range in the growth plan; the discount percentages, the referral amount and the end dates are starting suggestions.
 - [ ] Read the **privacy notice and terms** in `frontend/src/pages/Legal.jsx`. They contain commitments (reply within 30 days, delete unused enquiries within 12 months) that you must be willing to keep.
 - [ ] Set `SANITY_WRITE_TOKEN` in Vercel and send a test enquiry.
-- [ ] Open `/news` on the live site and check the **Publishers** list. Any feed marked "unavailable" should be fixed or removed in `api/_lib/feeds.js`.
-- [ ] Add a phone or WhatsApp number in `frontend/src/config/site.js` if you want one shown.
+- [ ] Check that `contact@boswas.co.in` and the phone number in `frontend/src/config/site.js` are the ones CyberLab enquiries should go to. They are copied from the Boswas Group website. Add a WhatsApp number there if you want one shown.
+- [ ] Look at `/news` now and then: a publisher marked "unavailable" in the **Publishers** list for more than a day has probably moved its feed; fix or remove it in `api/_lib/feeds.js`.
 - [ ] Have the DPDP guide read by someone legally qualified before relying on it in sales conversations.
