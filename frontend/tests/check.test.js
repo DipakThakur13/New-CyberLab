@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { normalizeDomain } from "../api/_lib/domain.js";
 import { isPublicAddress, safeLookup } from "../api/_lib/netguard.js";
-import { evaluateDmarc, evaluateSpf, runChecks, score } from "../api/_lib/checks.js";
+import { evaluateDkim, evaluateDmarc, evaluateSpf, runChecks, score } from "../api/_lib/checks.js";
 
 describe("normalizeDomain", () => {
   it.each([
@@ -66,8 +66,9 @@ describe("runChecks", () => {
     aaaa: async () => [],
     mx: async () => records.mx ?? [],
     txt: async (n) => records.txt?.[n] ?? [],
-    caa: async () => [],
+    caa: async () => records.caa ?? [],
   });
+  const noFetch = async () => ({ ok: false, error: "ENOTFOUND" });
   const goodHeaders = {
     "strict-transport-security": "max-age=63072000; includeSubDomains",
     "content-security-policy": "default-src 'self'; frame-ancestors 'none'",
@@ -81,17 +82,27 @@ describe("runChecks", () => {
       dns: dns({
         a: { "good.example.in": ["8.8.8.8"] },
         mx: [{ exchange: "aspmx.l.google.com", priority: 1 }],
-        txt: { "good.example.in": ["v=spf1 include:_spf.google.com -all"], "_dmarc.good.example.in": ["v=DMARC1; p=reject"] },
+        txt: {
+          "good.example.in": ["v=spf1 include:_spf.google.com -all"],
+          "_dmarc.good.example.in": ["v=DMARC1; p=reject"],
+          "google._domainkey.good.example.in": ["v=DKIM1; k=rsa; p=MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEA"],
+          "_mta-sts.good.example.in": ["v=STSv1; id=20261201"],
+        },
+        caa: [{ critical: 0, issue: "letsencrypt.org" }],
       }),
       probe: async (_host, { scheme }) =>
         scheme === "https"
-          ? { ok: true, status: 200, headers: goodHeaders, cert: { validTo: "2027-03-01T00:00:00.000Z" } }
+          ? { ok: true, status: 200, headers: goodHeaders, cert: { validTo: "2027-03-01T00:00:00.000Z", protocol: "TLSv1.3" } }
           : { ok: true, status: 301, headers: {}, location: "https://good.example.in/" },
+      fetch: async (url) => ({ ok: true, status: 200, url, body: "Contact: mailto:security@good.example.in\nExpires: 2027-12-01T00:00:00Z" }),
     });
     expect(report.found).toBe(true);
     expect(report.grade).toBe("A");
     expect(report.counts.fail).toBe(0);
     expect(report.checks.find((c) => c.id === "mx").summary).toMatch(/Google Workspace/);
+    const byId = Object.fromEntries(report.checks.map((c) => [c.id, c.status]));
+    expect(byId).toMatchObject({ dkim: "pass", "mta-sts": "pass", caa: "pass", "security-txt": "pass", "tls-version": "pass" });
+    expect(report.checks.find((c) => c.id === "dkim").summary).toMatch(/google/);
   });
 
   it("flags a neglected domain", async () => {
@@ -100,13 +111,15 @@ describe("runChecks", () => {
       dns: dns({ a: { "weak.example.in": ["8.8.4.4"] }, mx: [{ exchange: "mail.weak.example.in", priority: 10 }] }),
       probe: async (_host, { scheme }) =>
         scheme === "https"
-          ? { ok: true, status: 200, headers: { server: "Apache/2.4.41 (Ubuntu)", "set-cookie": ["sid=1; Path=/"] }, cert: { validTo: "2026-12-15T00:00:00.000Z" } }
+          ? { ok: true, status: 200, headers: { server: "Apache/2.4.41 (Ubuntu)", "set-cookie": ["sid=1; Path=/"] }, cert: { validTo: "2026-12-15T00:00:00.000Z", protocol: "TLSv1" } }
           : { ok: true, status: 200, headers: {} },
+      fetch: async (url) => ({ ok: true, status: 404, url, body: "" }),
     });
     const byId = Object.fromEntries(report.checks.map((c) => [c.id, c.status]));
     expect(byId).toMatchObject({
       spf: "fail", dmarc: "fail", "http-redirect": "fail", hsts: "warn", csp: "warn", clickjacking: "warn",
       nosniff: "warn", "version-disclosure": "warn", cookies: "warn", "cert-expiry": "warn", https: "pass",
+      "tls-version": "warn", dkim: "info", "mta-sts": "info", caa: "info", "security-txt": "info",
     });
     expect(["D", "F"]).toContain(report.grade);
     // problems are listed before passes within each group
@@ -119,13 +132,20 @@ describe("runChecks", () => {
       now: NOW,
       dns: dns({ a: { "cert.example.in": ["8.8.8.8"] } }),
       probe: async (_h, { scheme }) => (scheme === "https" ? { ok: false, error: "CERT_HAS_EXPIRED", certProblem: true } : { ok: false, error: "ECONNREFUSED" }),
+      fetch: noFetch,
     });
     expect(broken.checks.find((c) => c.id === "https")).toMatchObject({ status: "fail" });
     expect(broken.checks.find((c) => c.id === "https").summary).toMatch(/certificate/);
     expect(["D", "F"]).toContain(broken.grade); // broken HTTPS can never look healthy
 
-    const missing = await runChecks("nope.example.in", { now: NOW, dns: dns({}), probe: async () => ({ ok: false }) });
+    const missing = await runChecks("nope.example.in", { now: NOW, dns: dns({}), probe: async () => ({ ok: false }), fetch: noFetch });
     expect(missing).toEqual({ found: false });
+  });
+
+  it("explains DKIM honestly when no common selector answers", () => {
+    expect(evaluateDkim("selector1")).toMatchObject({ status: "pass" });
+    expect(evaluateDkim("")).toMatchObject({ status: "info" });
+    expect(evaluateDkim(null)).toMatchObject({ status: "info" });
   });
 
   it("keeps scores between 0 and 100", () => {
