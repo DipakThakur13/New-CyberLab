@@ -2,7 +2,7 @@
 // touching anything private. It reads public DNS records and the headers the
 // website sends to every visitor, then explains each finding in plain words.
 import { Resolver } from "node:dns/promises";
-import { probeSite } from "./probe.js";
+import { fetchPage, probeSite } from "./probe.js";
 
 const MISSING = new Set(["ENODATA", "ENOTFOUND", "ENONAME", "NXDOMAIN"]);
 
@@ -28,6 +28,9 @@ function createDns() {
     caa: (name) => lookup(() => resolver.resolveCaa(name)),
   };
 }
+
+// Selectors used by the mail services small businesses most often rely on.
+const DKIM_SELECTORS = ["google", "selector1", "selector2", "default", "k1", "s1", "s2", "zoho", "zmail", "mail", "dkim", "mxvault"];
 
 const check = (id, group, status, title, summary, why, fix = "") => ({ id, group, status, title, summary, why, fix });
 const header = (headers, name) => {
@@ -78,6 +81,41 @@ export function evaluateDmarc(txtRecords) {
   return check("dmarc", "email", "pass", "DMARC policy", `DMARC is enforced (p=${policy}). Faked emails from your domain are blocked or sent to spam.`, why);
 }
 
+/** `found` is the selector that answered, "" if none of the common ones did, null if DNS failed. */
+export function evaluateDkim(found) {
+  const why = "DKIM signs your outgoing mail so that receivers can prove it was not altered or forged. DMARC relies on it.";
+  if (found) return check("dkim", "email", "pass", "DKIM signing", `A DKIM key is published (selector “${found}”).`, why);
+  return check("dkim", "email", "info", "DKIM signing", "We tried the selectors used by common mail services and found no key. Your provider may use a different one; we verify this during an audit.", why,
+    "In your mail provider’s admin panel, switch on DKIM and publish the DNS record it gives you.");
+}
+
+function evaluateMtaSts(txt, hasMail) {
+  const why = "MTA-STS tells other mail servers to deliver to you only over an encrypted connection, so mail cannot be intercepted on the way.";
+  if (!hasMail || txt === null) return null;
+  return txt.some((r) => /^v=STSv1/i.test(r.trim()))
+    ? check("mta-sts", "email", "pass", "Encrypted mail delivery (MTA-STS)", "MTA-STS is published.", why)
+    : check("mta-sts", "email", "info", "Encrypted mail delivery (MTA-STS)", "MTA-STS is not set up. It is optional, and a sensible next step once SPF, DKIM and DMARC are in place.", why,
+        "Publish an MTA-STS policy and the _mta-sts DNS record; Google Workspace and Microsoft 365 both document how.");
+}
+
+function evaluateCaa(caa) {
+  const why = "A CAA record names the certificate authorities allowed to issue certificates for your domain, which makes a fraudulent certificate harder to obtain.";
+  if (caa === null) return null;
+  return caa.length
+    ? check("caa", "website", "pass", "Certificate authority restriction (CAA)", "A CAA record limits who may issue certificates for this domain.", why)
+    : check("caa", "website", "info", "Certificate authority restriction (CAA)", "No CAA record. Any certificate authority may issue a certificate for this domain.", why,
+        "Add a CAA record naming the authority you use, for example letsencrypt.org.");
+}
+
+function evaluateSecurityTxt(result) {
+  const why = "security.txt tells researchers who find a problem on your site how to report it to you, instead of to nobody.";
+  if (!result || !result.ok) return null;
+  return result.status === 200 && /^contact:/im.test(result.body || "")
+    ? check("security-txt", "website", "pass", "Security contact (security.txt)", "A security.txt file with a contact is published.", why)
+    : check("security-txt", "website", "info", "Security contact (security.txt)", "No security.txt file. People who find a weakness have no stated way to tell you.", why,
+        "Publish /.well-known/security.txt with a Contact line.");
+}
+
 function evaluateMx(mx) {
   const why = "MX records say where email for your domain is delivered.";
   if (mx === null) return check("mx", "email", "info", "Mail servers", "We could not read your DNS records just now.", why);
@@ -92,7 +130,7 @@ function evaluateMx(mx) {
 
 // ---- Website ----------------------------------------------------------------
 
-function evaluateSite(https, plain, now) {
+export function evaluateSite(https, plain, now) {
   const out = [];
   const whyHttps = "HTTPS encrypts everything between your visitors and your site: passwords, forms, payment details. Browsers mark sites without it as “Not secure”.";
 
@@ -106,6 +144,13 @@ function evaluateSite(https, plain, now) {
   }
 
   out.push(check("https", "website", "pass", "HTTPS", "Your site is served over an encrypted HTTPS connection with a valid certificate.", whyHttps));
+
+  const protocol = https.cert?.protocol || "";
+  if (/^TLSv1(\.1)?$/.test(protocol)) {
+    out.push(check("tls-version", "website", "warn", "Encryption version", `Your server negotiated ${protocol}, which is obsolete and has known weaknesses.`, "Old TLS versions can be broken by a determined attacker and are rejected by current browsers.", "Disable TLS 1.0 and 1.1; allow only TLS 1.2 and 1.3."));
+  } else if (protocol) {
+    out.push(check("tls-version", "website", "pass", "Encryption version", `Connections use ${protocol.replace("TLSv", "TLS ")}.`, "Modern TLS versions keep the connection private against current attacks."));
+  }
 
   if (https.cert?.validTo) {
     const days = Math.floor((Date.parse(https.cert.validTo) - now) / 86_400_000);
@@ -188,23 +233,32 @@ export function score(checks) {
  * @param {string} domain  already validated by normalizeDomain()
  * @returns report object, or { found: false } when the domain does not exist
  */
-export async function runChecks(domain, { dns = createDns(), probe = probeSite, now = Date.now() } = {}) {
-  const [a, aaaa, mx, txt, dmarcTxt, wwwA] = await Promise.all([
+export async function runChecks(domain, { dns = createDns(), probe = probeSite, fetch = fetchPage, now = Date.now() } = {}) {
+  const [a, aaaa, mx, txt, dmarcTxt, wwwA, stsTxt, caa, dkimAnswers] = await Promise.all([
     dns.a(domain), dns.aaaa(domain), dns.mx(domain), dns.txt(domain), dns.txt(`_dmarc.${domain}`), dns.a(`www.${domain}`),
+    dns.txt(`_mta-sts.${domain}`), dns.caa(domain),
+    Promise.all(DKIM_SELECTORS.map((selector) => dns.txt(`${selector}._domainkey.${domain}`))),
   ]);
+  const dkimIndex = dkimAnswers.findIndex((records) => records?.some((r) => /v=DKIM1|k=rsa|p=[A-Za-z0-9+/]{20,}/i.test(r)));
+  const dkimFound = dkimIndex >= 0 ? DKIM_SELECTORS[dkimIndex] : dkimAnswers.every((r) => r === null) ? null : "";
+  const hasMail = (mx || []).some((m) => m.exchange && m.exchange !== ".");
 
   const hasAddress = (a?.length || 0) + (aaaa?.length || 0) > 0;
   const hasWww = (wwwA?.length || 0) > 0;
   const dnsDown = a === null && mx === null && txt === null;
   if (!hasAddress && !hasWww && !(mx?.length > 0) && !(txt?.length > 0) && !dnsDown) return { found: false };
 
-  const checks = [evaluateMx(mx), evaluateSpf(txt), evaluateDmarc(dmarcTxt)];
-  checks.push(check("dkim", "email", "info", "DKIM signing", "DKIM cannot be confirmed from outside without knowing your mail provider’s selector. We verify it during an audit.", "DKIM signs your outgoing mail so that receivers can prove it was not altered or forged."));
+  const checks = [evaluateMx(mx), evaluateSpf(txt), evaluateDmarc(dmarcTxt), evaluateDkim(dkimFound), evaluateMtaSts(stsTxt, hasMail)].filter(Boolean);
 
   const siteHost = hasAddress ? domain : hasWww ? `www.${domain}` : null;
   if (siteHost) {
-    const [https, plain] = await Promise.all([probe(siteHost, { scheme: "https" }), probe(siteHost, { scheme: "http", timeoutMs: 4000 })]);
+    const [https, plain, securityTxt] = await Promise.all([
+      probe(siteHost, { scheme: "https" }),
+      probe(siteHost, { scheme: "http", timeoutMs: 4000 }),
+      fetch(`https://${siteHost}/.well-known/security.txt`, { maxBytes: 20_000, timeoutMs: 4000, maxRedirects: 1 }),
+    ]);
     checks.push(...evaluateSite(https, plain, now));
+    if (https.ok) checks.push(...[evaluateSecurityTxt(securityTxt), evaluateCaa(caa)].filter(Boolean));
   } else {
     checks.push(check("https", "website", "info", "Website", "No website was found on this domain, so only the email checks apply.", "A domain used only for email still needs SPF and DMARC."));
   }

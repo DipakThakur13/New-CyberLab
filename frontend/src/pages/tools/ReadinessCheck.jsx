@@ -1,23 +1,25 @@
 import { useMemo, useRef, useState } from "react";
 import { Link } from "react-router";
 import { ArrowRight, RotateCcw, ShieldCheck } from "lucide-react";
-import { LeadForm } from "../components/LeadForm.jsx";
-import { Button } from "../components/ui/Button.jsx";
-import { Badge, Card, Container, PageHero, Section } from "../components/ui/Layout.jsx";
-import { DPDP_DEADLINE_LABEL } from "../config/site.js";
-import { ANSWERS, QUESTIONS, scoreAssessment } from "../content/assessment.js";
-import { SERVICES } from "../content/services.js";
-import { cx } from "../lib/format.js";
-import { Seo } from "../lib/head.jsx";
+import { LeadForm } from "../../components/LeadForm.jsx";
+import { Button } from "../../components/ui/Button.jsx";
+import { ToolShell } from "../../components/ToolShell.jsx";
+import { Badge, Card, Container, Section } from "../../components/ui/Layout.jsx";
+import { toolById } from "../../content/tools.js";
+import { DPDP_DEADLINE_LABEL } from "../../config/site.js";
+import { ANSWERS, QUESTIONS, scoreAssessment } from "../../content/assessment.js";
+import { SERVICES } from "../../content/services.js";
+import { cx } from "../../lib/format.js";
+import { Seo } from "../../lib/head.jsx";
 
-const RING = { brand: "text-brand-500", sky: "text-sky-500", amber: "text-amber-500", rose: "text-rose-500" };
+const RING = { emerald: "text-emerald-500", sky: "text-sky-500", amber: "text-amber-500", rose: "text-rose-500" };
 
 function ScoreRing({ score, tone }) {
   const circumference = 2 * Math.PI * 52;
   return (
     <div className="relative h-36 w-36 shrink-0">
       <svg viewBox="0 0 120 120" className="h-full w-full -rotate-90" aria-hidden="true">
-        <circle cx="60" cy="60" r="52" fill="none" strokeWidth="10" className="stroke-ink-200 dark:stroke-ink-800" />
+        <circle cx="60" cy="60" r="52" fill="none" strokeWidth="10" className="stroke-ink-200 dark:stroke-white/10" />
         <circle
           cx="60" cy="60" r="52" fill="none" strokeWidth="10" strokeLinecap="round" stroke="currentColor"
           className={cx("transition-[stroke-dashoffset] duration-700", RING[tone])}
@@ -74,17 +76,17 @@ export default function ReadinessCheck() {
         title="DPDP readiness self-check: 13 questions, 3 minutes"
         description={`Free DPDP Act readiness check for Indian small businesses. Answer 13 plain-language questions and get a score and your top gaps to close before ${DPDP_DEADLINE_LABEL}. No sign-up; your answers stay in your browser.`}
       />
-      <PageHero
-        eyebrow="Free tool"
+      <ToolShell
+        tool={toolById("dpdp-readiness")}
         title="How ready is your business for the DPDP Act?"
-        lead="Thirteen plain-language questions. You get a readiness score and the gaps that matter most. Nothing is saved or sent anywhere unless you choose to share it at the end."
-      />
-
+        lead="Thirteen plain-language questions. You get a readiness score and the gaps that matter most."
+        note="Your answers are scored on this device. Nothing is saved or sent anywhere unless you choose to share the result at the end."
+      >
       <Section>
         <Container size="narrow">
           {!submitted ? (
             <form onSubmit={finish} noValidate>
-              <div className="sticky top-16 z-20 -mx-5 border-b border-ink-200 bg-ink-50/95 px-5 py-3 backdrop-blur dark:border-ink-800 dark:bg-ink-950/95">
+              <div className="glass sticky top-20 z-20 rounded-2xl px-5 py-3">
                 <div className="flex items-center justify-between text-sm font-medium text-ink-600 dark:text-ink-300">
                   <span>{result.answered} of {QUESTIONS.length} answered</span>
                 </div>
@@ -95,7 +97,7 @@ export default function ReadinessCheck() {
 
               {areas.map(([area, questions]) => (
                 <section key={area} className="mt-10">
-                  <h2 className="font-mono text-xs font-semibold tracking-[0.14em] text-brand-700 uppercase dark:text-brand-300">{area}</h2>
+                  <h2 className="text-xs font-semibold tracking-[0.08em] text-brand-700 uppercase dark:text-brand-300">{area}</h2>
                   <div className="mt-4 space-y-4">
                     {questions.map((question) => (
                       <Card as="fieldset" key={question.id} id={`q-${question.id}`} className="scroll-mt-32 p-5 sm:p-6">
@@ -109,7 +111,7 @@ export default function ReadinessCheck() {
                                 className={cx(
                                   "cursor-pointer rounded-lg border px-3 py-2.5 text-center text-sm font-semibold transition has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-brand-500",
                                   checked
-                                    ? "border-brand-500 bg-brand-500 text-ink-950"
+                                    ? "border-brand-600 bg-brand-600 text-white"
                                     : "border-ink-200 text-ink-700 hover:border-ink-400 dark:border-ink-700 dark:text-ink-200 dark:hover:border-ink-500",
                                 )}
                               >
@@ -207,6 +209,7 @@ export default function ReadinessCheck() {
           )}
         </Container>
       </Section>
+      </ToolShell>
     </>
   );
 }

@@ -5,9 +5,17 @@ import { StaticRouter } from "react-router";
 import App from "./App.jsx";
 import { SITE } from "./config/site.js";
 import { HeadProvider, buildMeta, renderHead as renderTags } from "./lib/head.jsx";
+import { preloadAll, routeFor } from "./pages/registry.js";
 
 export { SANITY, SITE } from "./config/site.js";
 export { STATIC_ROUTES } from "./routes.js";
+export { MOVED } from "./pages/registry.js";
+
+// Every page must be loaded before anything is rendered: renderToString cannot wait.
+await preloadAll();
+
+/** The source file of the page shown at this address, so the build can preload its script. */
+export const sourceFor = (url) => routeFor(url).source;
 
 export function render(url) {
   const collector = { meta: null };

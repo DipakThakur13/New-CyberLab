@@ -52,7 +52,7 @@ export default function Dpdp() {
       >
         <DeadlineCountdown />
         <div className="mt-8 flex flex-wrap gap-3">
-          <Button to="/dpdp/readiness-check">
+          <Button to="/tools/dpdp-readiness">
             Take the 3-minute readiness check <ArrowRight className="h-4 w-4" aria-hidden="true" />
           </Button>
           <Button to="/contact?kind=dpdp" variant="outline-light">Talk to us about DPDP</Button>
@@ -61,8 +61,8 @@ export default function Dpdp() {
 
       <Container className="grid gap-12 py-14 lg:grid-cols-[13rem_1fr]">
         <aside className="hidden lg:block">
-          <nav aria-label="On this page" className="sticky top-28">
-            <p className="font-mono text-xs font-semibold tracking-[0.14em] text-ink-500 uppercase dark:text-ink-400">On this page</p>
+          <nav aria-label="On this page" className="sticky top-24">
+            <p className="text-xs font-semibold tracking-[0.08em] text-ink-500 uppercase dark:text-ink-400">On this page</p>
             <ul className="mt-4 space-y-1 border-l border-ink-200 dark:border-ink-800">
               {SECTIONS.map(([id, label]) => (
                 <li key={id}>
@@ -113,7 +113,7 @@ export default function Dpdp() {
                   <span
                     className={cx(
                       "relative z-10 mt-1 inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full",
-                      event.deadline ? "bg-amber-400 text-ink-950" : "bg-brand-500 text-ink-950",
+                      event.deadline ? "bg-amber-400 text-ink-950" : "bg-brand-600 text-white",
                     )}
                   >
                     {event.deadline ? <CalendarClock className="h-4 w-4" aria-hidden="true" /> : <Check className="h-4 w-4" aria-hidden="true" />}
@@ -217,7 +217,7 @@ export default function Dpdp() {
               ))}
             </ol>
             <div className="mt-8 flex flex-wrap gap-3">
-              <Button to="/dpdp/readiness-check">See how many you already do</Button>
+              <Button to="/tools/dpdp-readiness">See how many you already do</Button>
               <Button to="/contact?kind=dpdp" variant="outline">Get help with the list</Button>
             </div>
           </section>
@@ -264,7 +264,7 @@ export default function Dpdp() {
       <CtaBand
         title="Find out where you stand in three minutes"
         text="Thirteen questions, no sign-up. You get a readiness score and your top three gaps."
-        primary={{ label: "Start the readiness check", to: "/dpdp/readiness-check" }}
+        primary={{ label: "Start the readiness check", to: "/tools/dpdp-readiness" }}
         secondary={{ label: "Book a DPDP assessment", to: "/contact?kind=dpdp" }}
       />
     </>

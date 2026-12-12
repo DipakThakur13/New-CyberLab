@@ -62,7 +62,7 @@ export default function About() {
             </div>
           </div>
           <Card className="h-fit p-6 sm:p-8">
-            <h2 className="font-mono text-xs font-semibold tracking-[0.14em] text-ink-500 uppercase dark:text-ink-400">Founder</h2>
+            <h2 className="text-xs font-semibold tracking-[0.08em] text-ink-500 uppercase dark:text-ink-400">Founder</h2>
             <p className="mt-3 font-display text-2xl font-bold text-ink-900 dark:text-white">{SITE.founder.name}</p>
             <p className="mt-1 text-sm font-semibold text-brand-700 dark:text-brand-300">Founder, {SITE.parent.name} · {SITE.founder.credential}</p>
             <p className="mt-3 leading-relaxed text-ink-600 dark:text-ink-300">

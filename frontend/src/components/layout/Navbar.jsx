@@ -7,12 +7,9 @@ import { Button } from "../ui/Button.jsx";
 import { Logo } from "../ui/Logo.jsx";
 import { ThemeToggle } from "./ThemeToggle.jsx";
 
-const linkClass = ({ isActive }) =>
-  cx(
-    "rounded-md px-3 py-2 text-[0.92rem] font-medium transition",
-    isActive ? "text-brand-700 dark:text-brand-300" : "text-ink-700 hover:text-ink-950 dark:text-ink-200 dark:hover:text-white",
-  );
+const GLASS = "border border-white/10 bg-ink-950/75 shadow-lift backdrop-blur-xl backdrop-saturate-150";
 
+/** A floating glass capsule. It is dark in both themes, so it reads over any section. */
 export function Navbar() {
   const [open, setOpen] = useState(false);
   const { pathname } = useLocation();
@@ -26,30 +23,39 @@ export function Navbar() {
   }, [open]);
 
   return (
-    <header className="sticky top-0 z-40 border-b border-ink-200/70 bg-white/90 backdrop-blur-md dark:border-ink-800 dark:bg-ink-950/90">
-      <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-4 px-5 sm:px-6 lg:px-8">
-        <Link to="/" aria-label="CyberLab home" className="shrink-0 rounded-lg">
-          <Logo />
+    <header className="fixed inset-x-0 top-0 z-40 px-3 pt-3">
+      <div className={cx("mx-auto flex h-14 max-w-6xl items-center justify-between gap-2 rounded-full pr-2 pl-4 text-white", GLASS)}>
+        <Link to="/" aria-label="CyberLab home" className="shrink-0 rounded-full">
+          <Logo onDark markClassName="h-7 w-7" />
         </Link>
 
-        <nav aria-label="Main" className="hidden items-center lg:flex">
+        <nav aria-label="Main" className="hidden items-center gap-0.5 lg:flex">
           {NAV.map((item) => (
-            <NavLink key={item.to} to={item.to} className={linkClass}>
+            <NavLink
+              key={item.to}
+              to={item.to}
+              className={({ isActive }) =>
+                cx(
+                  "rounded-full px-3.5 py-1.5 text-[0.9rem] font-medium tracking-tight transition",
+                  isActive ? "bg-white/15 text-white" : "text-ink-200 hover:bg-white/10 hover:text-white",
+                )
+              }
+            >
               {item.label}
             </NavLink>
           ))}
         </nav>
 
-        <div className="flex items-center gap-1.5">
+        <div className="flex items-center gap-1">
           <ThemeToggle />
           <div className="hidden sm:block">
-            <Button to="/free-check" size="sm">
-              Free security check
+            <Button to="/tools/security-check" variant="light" size="sm">
+              Check my site
             </Button>
           </div>
           <button
             type="button"
-            className="inline-flex h-10 w-10 items-center justify-center rounded-lg text-ink-700 hover:bg-ink-100 lg:hidden dark:text-ink-200 dark:hover:bg-ink-800"
+            className="inline-flex h-10 w-10 items-center justify-center rounded-full text-ink-100 hover:bg-white/10 lg:hidden"
             aria-expanded={open}
             aria-controls="mobile-menu"
             aria-label={open ? "Close menu" : "Open menu"}
@@ -60,27 +66,21 @@ export function Navbar() {
         </div>
       </div>
 
-      <div id="mobile-menu" hidden={!open} className="border-t border-ink-200 bg-white lg:hidden dark:border-ink-800 dark:bg-ink-950">
-        <nav aria-label="Mobile" className="mx-auto flex max-w-6xl flex-col px-5 py-3 sm:px-6">
-          {NAV.map((item) => (
+      <div id="mobile-menu" hidden={!open} className={cx("mx-auto mt-2 max-w-6xl rounded-3xl p-3 lg:hidden", GLASS)}>
+        <nav aria-label="Mobile" className="flex flex-col">
+          {[...NAV, { label: "Contact", to: "/contact" }].map((item) => (
             <NavLink
               key={item.to}
               to={item.to}
               className={({ isActive }) =>
-                cx(
-                  "rounded-lg px-3 py-3 text-base font-medium",
-                  isActive ? "bg-brand-50 text-brand-800 dark:bg-brand-500/10 dark:text-brand-300" : "text-ink-800 dark:text-ink-100",
-                )
+                cx("rounded-2xl px-4 py-3 text-base font-medium tracking-tight", isActive ? "bg-white/15 text-white" : "text-ink-100 hover:bg-white/10")
               }
             >
               {item.label}
             </NavLink>
           ))}
-          <NavLink to="/contact" className="rounded-lg px-3 py-3 text-base font-medium text-ink-800 dark:text-ink-100">
-            Contact
-          </NavLink>
-          <Button to="/free-check" className="mt-3 mb-2">
-            Free security check
+          <Button to="/tools/security-check" variant="light" className="mt-2">
+            Check my site
           </Button>
         </nav>
       </div>

@@ -12,6 +12,8 @@ export default defineConfig(({ isSsrBuild }) => ({
     outDir: isSsrBuild ? "dist-ssr" : "dist",
     emptyOutDir: true,
     sourcemap: false,
+    // Lists which output file each page became; the prerender step reads it to add preload hints.
+    manifest: !isSsrBuild,
     // Never inline assets as data: URLs — the Content Security Policy only allows files from this origin.
     assetsInlineLimit: 0,
     chunkSizeWarningLimit: 700,

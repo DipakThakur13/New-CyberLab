@@ -1,8 +1,9 @@
 export const NAV = [
   { label: "Services", to: "/services" },
+  { label: "Free tools", to: "/tools" },
   { label: "DPDP Act", to: "/dpdp" },
-  { label: "Pricing & offers", to: "/pricing" },
-  { label: "Cyber news", to: "/news" },
+  { label: "Pricing", to: "/pricing" },
+  { label: "News", to: "/news" },
   { label: "Insights", to: "/articles" },
   { label: "About", to: "/about" },
 ];
@@ -24,11 +25,13 @@ export const FOOTER = [
   {
     title: "Free tools",
     links: [
-      { label: "Instant security check", to: "/free-check" },
-      { label: "DPDP readiness self-check", to: "/dpdp/readiness-check" },
-      { label: "DPDP Act guide", to: "/dpdp" },
-      { label: "Cyber news", to: "/news" },
-      { label: "Insights", to: "/articles" },
+      { label: "Website security check", to: "/tools/security-check" },
+      { label: "DPDP website check", to: "/tools/dpdp-website-check" },
+      { label: "DPDP readiness self-check", to: "/tools/dpdp-readiness" },
+      { label: "Privacy notice builder", to: "/tools/privacy-notice" },
+      { label: "Breach response planner", to: "/tools/breach-response" },
+      { label: "Suspicious link checker", to: "/tools/link-check" },
+      { label: "Password strength", to: "/tools/password-strength" },
     ],
   },
   {
@@ -37,6 +40,9 @@ export const FOOTER = [
       { label: "About", to: "/about" },
       { label: "Pricing & offers", to: "/pricing" },
       { label: "Partner programme", to: "/partners" },
+      { label: "Cyber news", to: "/news" },
+      { label: "Insights", to: "/articles" },
+      { label: "DPDP Act guide", to: "/dpdp" },
       { label: "Contact", to: "/contact" },
     ],
   },

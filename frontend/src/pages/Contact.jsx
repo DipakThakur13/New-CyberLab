@@ -50,7 +50,7 @@ export default function Contact() {
 
       <Section>
         <Container className="grid gap-10 lg:grid-cols-[1.2fr_0.8fr]">
-          <Card className="p-6 sm:p-8">
+          <Card className="self-start p-6 sm:p-8">
             <div role="group" aria-label="What is this about?" className="-mx-1 mb-7 flex flex-wrap gap-2">
               {TABS.map((tab) => (
                 <button
@@ -61,7 +61,7 @@ export default function Contact() {
                   className={cx(
                     "rounded-full border px-3.5 py-1.5 text-sm font-semibold transition",
                     kind === tab.kind
-                      ? "border-ink-900 bg-ink-900 text-white dark:border-brand-500 dark:bg-brand-500 dark:text-ink-950"
+                      ? "border-ink-950 bg-ink-950 text-white dark:border-white dark:bg-white dark:text-ink-950"
                       : "border-ink-200 text-ink-700 hover:border-ink-400 dark:border-ink-700 dark:text-ink-200",
                   )}
                 >

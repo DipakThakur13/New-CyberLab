@@ -13,26 +13,26 @@ const SOCIAL = [
 
 export function Footer() {
   return (
-    <footer className="surface-dark border-t border-ink-800">
-      <div className="mx-auto max-w-6xl px-5 py-14 sm:px-6 lg:px-8">
-        <div className="grid gap-10 lg:grid-cols-[1.3fr_repeat(4,1fr)]">
+    <footer className="surface-dark border-t border-white/10">
+      <div className="mx-auto max-w-6xl px-5 py-16 sm:px-6 lg:px-8">
+        <div className="grid gap-12 lg:grid-cols-[1.25fr_repeat(4,1fr)]">
           <div>
             <Link to="/" aria-label="CyberLab home" className="inline-block rounded-lg">
-              <Logo onDark />
+              <Logo onDark markClassName="h-9 w-9" />
             </Link>
-            <p className="mt-4 max-w-xs text-sm leading-relaxed text-ink-300">
+            <p className="mt-4 max-w-xs text-sm leading-relaxed text-ink-400">
               Security audits and DPDP compliance for Indian small businesses, explained in plain language.
             </p>
             <ul className="mt-5 space-y-2 text-sm">
               <li>
                 <a href={`mailto:${SITE.email}`} className="inline-flex items-center gap-2 text-ink-200 hover:text-white">
-                  <Mail className="h-4 w-4 text-brand-400" aria-hidden="true" /> {SITE.email}
+                  <Mail className="h-4 w-4 text-brand-300" aria-hidden="true" /> {SITE.email}
                 </a>
               </li>
               {SITE.phone && (
                 <li>
                   <a href={`tel:${SITE.phone.replace(/\s+/g, "")}`} className="inline-flex items-center gap-2 text-ink-200 hover:text-white">
-                    <Phone className="h-4 w-4 text-brand-400" aria-hidden="true" /> {SITE.phone}
+                    <Phone className="h-4 w-4 text-brand-300" aria-hidden="true" /> {SITE.phone}
                   </a>
                 </li>
               )}
@@ -45,7 +45,7 @@ export function Footer() {
                   target="_blank"
                   rel="noopener noreferrer"
                   aria-label={`CyberLab on ${label}`}
-                  className="inline-flex h-9 w-9 items-center justify-center rounded-lg bg-white/5 text-ink-300 transition hover:bg-white/10 hover:text-white"
+                  className="inline-flex h-9 w-9 items-center justify-center rounded-full bg-white/[0.07] text-ink-300 transition hover:bg-white/15 hover:text-white"
                 >
                   <Icon className="h-4 w-4" />
                 </a>
@@ -55,7 +55,7 @@ export function Footer() {
 
           {FOOTER.map((column) => (
             <nav key={column.title} aria-label={column.title}>
-              <h2 className="font-mono text-xs font-semibold tracking-[0.14em] text-ink-400 uppercase">{column.title}</h2>
+              <h2 className="text-xs font-semibold tracking-[0.08em] text-ink-400 uppercase">{column.title}</h2>
               <ul className="mt-4 space-y-2.5 text-sm">
                 {column.links.map((link) => (
                   <li key={link.to}>
@@ -69,7 +69,7 @@ export function Footer() {
           ))}
         </div>
 
-        <div className="mt-12 rounded-xl border border-white/10 bg-white/[0.03] p-4 text-sm leading-relaxed text-ink-300">
+        <div className="glass mt-14 rounded-2xl p-5 text-sm leading-relaxed text-ink-300">
           <strong className="font-semibold text-white">Victim of online fraud in India?</strong> Call the national cybercrime helpline{" "}
           <a href="tel:1930" className="font-semibold text-brand-300 hover:underline">1930</a> immediately, or report at{" "}
           <a href="https://cybercrime.gov.in" target="_blank" rel="noopener noreferrer" className="font-semibold text-brand-300 hover:underline">

@@ -104,7 +104,7 @@ function Embed({ value }) {
           />
         ) : (
           <button type="button" onClick={() => setLoaded(true)} className="bg-grid absolute inset-0 flex flex-col items-center justify-center gap-3 text-white">
-            <span className="inline-flex h-14 w-14 items-center justify-center rounded-full bg-brand-500 text-ink-950">
+            <span className="inline-flex h-14 w-14 items-center justify-center rounded-full bg-white text-ink-950">
               <Play className="h-6 w-6 translate-x-0.5" aria-hidden="true" />
             </span>
             <span className="font-semibold">Play video</span>

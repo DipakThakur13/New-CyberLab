@@ -1,0 +1,125 @@
+// A rough, honest estimate of how long a password would survive guessing.
+// It runs entirely in the browser; the password is never stored or sent.
+
+const COMMON = new Set(
+  `123456 password 12345678 qwerty 123456789 12345 1234 111111 1234567 dragon 123123 baseball abc123 football monkey letmein shadow master 666666
+  qwertyuiop 123321 mustang 1234567890 michael 654321 superman 1qaz2wsx 7777777 121212 000000 qazwsx 123qwe killer trustno1 jordan jennifer zxcvbnm
+  asdfgh hunter buster soccer harley batman andrew tigger sunshine iloveyou charlie robert thomas hockey ranger daniel starwars 112233 george computer
+  michelle jessica pepper zxcvbn 555555 11111111 131313 freedom 777777 pass maggie 159753 aaaaaa ginger princess joshua cheese amanda summer love
+  ashley nicole chelsea matthew access yankees 987654321 dallas austin thunder taylor matrix admin welcome india krishna sairam root toor changeme
+  default guest login omsairam jaimatadi bharat mumbai delhi sachin cricket lakshmi ganesh rahul priya amit test user secret asdfghjkl qwerty123
+  password1 abcd1234 abcd passw0rd administrator letmein1 hello welcome1 india123 admin123 pass123 test123 user123 mypassword iloveyou1 football1
+  monkey1 master1 shadow1 qwert qwe123 zaq12wsx 1q2w3e4r 1q2w3e 123abc a1b2c3 aa123456 password123 hanuman shiva jaishreeram radhe mahadev vande
+  bangalore chennai kolkata hyderabad pune kumar singh sharma patel gupta khan`.split(/\s+/),
+);
+
+const KEYBOARD_ROWS = ["qwertyuiop", "asdfghjkl", "zxcvbnm", "1234567890", "0987654321", "poiuytrewq", "lkjhgfdsa", "mnbvcxz"];
+const SEQUENCES = ["abcdefghijklmnopqrstuvwxyz", "zyxwvutsrqponmlkjihgfedcba", "01234567890", "09876543210"];
+
+const unleet = (text) => text.replace(/@/g, "a").replace(/0/g, "o").replace(/[1!|]/g, "i").replace(/3/g, "e").replace(/[5$]/g, "s").replace(/7/g, "t").replace(/4/g, "a");
+
+function longestRun(lower, sources) {
+  let best = 0;
+  for (const source of sources) {
+    for (let i = 0; i < lower.length; i += 1) {
+      let length = 0;
+      while (i + length < lower.length && length < 12) {
+        if (!source.includes(lower.slice(i, i + length + 1))) break;
+        length += 1;
+      }
+      if (length > best) best = length;
+    }
+  }
+  return best;
+}
+
+function humanTime(seconds) {
+  if (!Number.isFinite(seconds) || seconds > 3.15e7 * 1e6) return "millions of years";
+  const units = [["year", 3.15e7], ["month", 2.63e6], ["day", 86400], ["hour", 3600], ["minute", 60]];
+  for (const [name, size] of units) {
+    if (seconds >= size) {
+      const n = Math.round(seconds / size);
+      return `${n >= 1000 ? `${Math.round(n / 1000).toLocaleString("en-IN")} thousand` : n.toLocaleString("en-IN")} ${name}${n === 1 ? "" : "s"}`;
+    }
+  }
+  return seconds < 1 ? "less than a second" : `${Math.round(seconds)} seconds`;
+}
+
+const LABELS = ["Very weak", "Weak", "Fair", "Strong", "Very strong"];
+
+/**
+ * @returns {{score:0|1|2|3|4, label:string, bits:number, crackTime:string, problems:string[], tips:string[]}}
+ */
+export function assessPassword(password) {
+  const value = String(password || "");
+  if (!value) return { score: 0, label: "", bits: 0, crackTime: "", problems: [], tips: [] };
+
+  const lower = value.toLowerCase();
+  const problems = [];
+  let pool = 0;
+  if (/[a-z]/.test(value)) pool += 26;
+  if (/[A-Z]/.test(value)) pool += 26;
+  if (/[0-9]/.test(value)) pool += 10;
+  if (/[^a-zA-Z0-9]/.test(value)) pool += 33;
+  // Random characters are worth the full size of the alphabet they come from.
+  // Runs of letters are almost always words, and words are far easier to guess
+  // than their length suggests, so they count for much less.
+  const perChar = Math.log2(pool || 1);
+  let bits = 0;
+  for (const run of value.match(/[a-zA-Z]+|[^a-zA-Z]+/g) || []) {
+    const wordLike = /[a-zA-Z]/.test(run[0]) && run.length >= 4;
+    bits += wordLike ? run.length * 2.3 + (/[A-Z]/.test(run) && /[a-z]/.test(run) ? 2 : 0) : run.length * perChar;
+  }
+
+  // The part that carries the meaning once decoration is stripped: "P@ssw0rd123!" → "password".
+  // Trim the digits and symbols people bolt on to the ends first, then undo letter swaps.
+  const trimmed = lower.replace(/[^a-z]*[0-9][^a-z]*$/, "").replace(/[^a-z0-9@$!|]+$/, "").replace(/^[^a-z@$]+/, "");
+  const core = unleet(trimmed);
+  const isCommon = COMMON.has(lower) || COMMON.has(unleet(lower)) || (core.length >= 4 && (COMMON.has(core) || COMMON.has(trimmed)));
+  if (isCommon) {
+    problems.push("It is, or is built on, one of the most commonly used passwords. Attackers try these first.");
+    bits = Math.min(bits, 10 + Math.max(0, value.length - core.length) * 2);
+  }
+  if (/^(.)\1+$/.test(value)) {
+    problems.push("It is one character repeated.");
+    bits = Math.min(bits, 8);
+  } else if (/(.)\1{2,}/.test(value)) {
+    problems.push("It repeats the same character several times in a row.");
+    bits -= 6;
+  }
+  const keyboard = longestRun(lower, KEYBOARD_ROWS);
+  const sequence = longestRun(lower, SEQUENCES);
+  if (keyboard >= 4) {
+    problems.push("It contains a keyboard pattern such as “qwerty” or “asdf”.");
+    bits -= keyboard * 3.5;
+  }
+  if (sequence >= 4 && sequence >= keyboard) {
+    problems.push("It contains a run such as “1234” or “abcd”.");
+    bits -= sequence * 3.5;
+  }
+  if (/(19[5-9]\d|20[0-4]\d)/.test(value)) {
+    problems.push("It contains a year. Birth years and anniversaries are among the first things tried.");
+    bits -= 8;
+  }
+  if (/^\d+$/.test(value)) {
+    problems.push(value.length === 10 ? "It looks like a phone number. People who know you can guess it." : "It is made only of digits.");
+    bits -= value.length === 10 ? 12 : 0;
+  }
+  if (value.length < 12) problems.push(`It is ${value.length} characters long. Length matters more than symbols; aim for 14 or more.`);
+  if (/^[A-Z][a-z]+\d{1,4}[!@#$%^&*]?$/.test(value)) {
+    problems.push("It follows the pattern “Word + numbers + symbol”, which guessing tools are built to try.");
+    bits -= 10;
+  }
+
+  bits = Math.max(1, Math.round(bits));
+  // An attacker who has stolen a password database can try about ten billion guesses a second.
+  const seconds = Math.pow(2, bits - 1) / 1e10;
+  const score = bits < 30 ? 0 : bits < 45 ? 1 : bits < 60 ? 2 : bits < 80 ? 3 : 4;
+
+  const tips = [];
+  if (score < 3) tips.push("Use four or more unrelated words, such as “mango-rickshaw-violet-thunder”. Long and memorable beats short and complicated.");
+  if (score < 4) tips.push("Better still, let a password manager create and remember a different random password for every account.");
+  tips.push("Switch on two-step sign-in wherever it is offered. It protects you even if a password leaks.");
+
+  return { score, label: LABELS[score], bits, crackTime: humanTime(seconds), problems, tips };
+}

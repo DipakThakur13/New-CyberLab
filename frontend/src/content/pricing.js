@@ -52,7 +52,7 @@ export const AUDIT_PLANS = [
 ];
 
 export const OTHER_PRICES = [
-  { name: "Free outside security check", price: "₹0", note: "Website and email domain, one-page report.", to: "/free-check" },
+  { name: "Free outside security check", price: "₹0", note: "Website and email domain, one-page report.", to: "/tools/security-check" },
   { name: "Penetration testing (VAPT)", price: "Fixed quote", note: "By the size of the app, API or network in scope.", to: "/services#vapt" },
   { name: "DPDP Readiness", price: "Fixed quote", note: "Depends on how many systems hold personal data.", to: "/services#dpdp-readiness" },
   { name: "Cloud & Configuration Review", price: "Fixed quote", note: "By number of cloud and SaaS accounts.", to: "/services#cloud-review" },
@@ -72,7 +72,7 @@ export const OFFERS = [
     title: "Free outside security check",
     text: "We check your website and email domain from the outside and send you a one-page report. No payment and no obligation.",
     terms: ["One check per business.", "Covers what is visible from the internet. It is not a full audit."],
-    cta: { label: "Get my free check", to: "/free-check" },
+    cta: { label: "Get my free check", to: "/tools/security-check" },
   },
   {
     id: "founding",

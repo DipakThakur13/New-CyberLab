@@ -3,7 +3,7 @@ import { Container, PageHero, Section } from "../components/ui/Layout.jsx";
 import { SITE } from "../config/site.js";
 import { Seo } from "../lib/head.jsx";
 
-const UPDATED = "11 December 2026";
+const UPDATED = "12 December 2026";
 
 function LegalPage({ title, lead, children }) {
   return (
@@ -49,14 +49,21 @@ export function Privacy() {
             <td>To reply to you and provide what you asked for. We rely on your consent, which you give by ticking the box on the form.</td>
           </tr>
           <tr>
-            <td>You use the instant security check</td>
+            <td>You use the website security check or the DPDP website check</td>
             <td>The domain name you enter</td>
-            <td>To run the check and show you the result. The result is not saved. It may be held in a short-lived cache for a few minutes so that a repeat check is fast.</td>
+            <td>
+              To run the check and show you the result. Our server reads the domain’s public DNS records and opens its home page (and, for
+              the DPDP check, its privacy notice) once, as any visitor could. The result is not saved. It may be held in a short-lived
+              cache for a few minutes so that a repeat check is fast.
+            </td>
           </tr>
           <tr>
-            <td>You use the DPDP readiness self-check</td>
+            <td>You use the DPDP readiness self-check, privacy notice builder, breach response planner, link checker or password strength checker</td>
             <td>Nothing</td>
-            <td>Your answers are scored in your browser and never leave it, unless you choose to send us the summary.</td>
+            <td>
+              These tools run entirely in your browser. What you type, including any password or link you test, never leaves your device.
+              The only exception is the readiness self-check, and only if you choose to send us your summary.
+            </td>
           </tr>
           <tr>
             <td>You browse the site</td>
@@ -145,12 +152,19 @@ export function Terms() {
 
       <h2>The free tools</h2>
       <p>
-        The instant security check and the readiness self-check are provided free and “as is”. They look at a limited set of public signals
-        and cannot find every problem. A good result is not a guarantee of security or of compliance with any law.
+        The tools on this site are provided free and “as is”. The website checks look at a limited set of public signals and cannot find
+        every problem; the link and password checkers give an estimate, not a verdict. A good result is not a guarantee of security or of
+        compliance with any law.
       </p>
       <p>
-        You may run the instant check only on domains that belong to you or that you have permission to check. The tool reads public DNS
-        records and requests the front page once; it does not scan or attack anything.
+        The privacy notice builder and the breach response planner produce starting drafts from your answers. They are not legal advice.
+        Check every line against what your business actually does, and have a lawyer review a notice before you publish it or a report
+        before you file it.
+      </p>
+      <p>
+        You may run the website security check and the DPDP website check only on domains that belong to you or that you have permission
+        to check. They read public DNS records and open the home page and privacy notice once, as any visitor could; they do not scan or
+        attack anything.
       </p>
 
       <h2>Cyber news</h2>
