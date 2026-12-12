@@ -29,7 +29,7 @@ function Chip({ active, onClick, children }) {
       className={cx(
         "rounded-full border px-3.5 py-1.5 text-sm font-semibold whitespace-nowrap transition",
         active
-          ? "border-ink-900 bg-ink-900 text-white dark:border-brand-500 dark:bg-brand-500 dark:text-ink-950"
+          ? "border-ink-950 bg-ink-950 text-white dark:border-white dark:bg-white dark:text-ink-950"
           : "border-ink-200 bg-white text-ink-700 hover:border-ink-400 dark:border-ink-700 dark:bg-ink-900 dark:text-ink-200 dark:hover:border-ink-500",
       )}
     >
@@ -207,12 +207,12 @@ export default function News() {
                 <p className="mt-2 text-sm leading-relaxed text-ink-600 dark:text-ink-300">
                   Most of these stories start with something small: an outdated plugin, a missing email record, a reused password. See what is visible about your business.
                 </p>
-                <Button to="/free-check" size="sm" className="mt-4 w-full">Run the free check</Button>
+                <Button to="/tools/security-check" size="sm" className="mt-4 w-full">Run the free check</Button>
               </Card>
 
               {data?.sources?.length > 0 && (
                 <Card className="p-5">
-                  <h2 className="font-mono text-xs font-semibold tracking-[0.14em] text-ink-500 uppercase dark:text-ink-400">Publishers</h2>
+                  <h2 className="text-xs font-semibold tracking-[0.08em] text-ink-500 uppercase dark:text-ink-400">Publishers</h2>
                   <ul className="mt-3 space-y-2 text-sm">
                     {data.sources.map((s) => (
                       <li key={s.id} className="flex items-center justify-between gap-2">

@@ -34,7 +34,7 @@ function PlanCard({ plan }) {
   return (
     <Card className={cx("relative flex h-full flex-col p-7", plan.popular && "border-brand-400 ring-2 ring-brand-400/40 dark:border-brand-500")}>
       {plan.popular && (
-        <Badge tone="brand" className="absolute -top-3 left-7 !bg-brand-500 !text-ink-950">
+        <Badge tone="brand" className="absolute -top-3 left-7 !bg-brand-600 !text-white">
           <Sparkles className="h-3 w-3" aria-hidden="true" /> Fits most small offices
         </Badge>
       )}

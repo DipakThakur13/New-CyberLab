@@ -5,7 +5,7 @@ import { ArrowLeft, CalendarDays, Clock } from "lucide-react";
 import { CtaBand } from "../components/CtaBand.jsx";
 import { blockText, portableComponents } from "../components/portable/components.jsx";
 import { Button } from "../components/ui/Button.jsx";
-import { Badge, Container } from "../components/ui/Layout.jsx";
+import { Container, Stage } from "../components/ui/Layout.jsx";
 import { SITE } from "../config/site.js";
 import { useSanityQuery } from "../hooks/usePosts.js";
 import { cx, formatDate, slugify } from "../lib/format.js";
@@ -56,7 +56,7 @@ export default function Post() {
 
   if (status === "loading") {
     return (
-      <Container size="narrow" className="py-20" role="status">
+      <Container size="narrow" className="pt-36 pb-20" role="status">
         <div className="h-10 w-3/4 animate-pulse rounded bg-ink-200 dark:bg-ink-800" />
         <div className="mt-8 aspect-[16/8] animate-pulse rounded-2xl bg-ink-200 dark:bg-ink-800" />
         <div className="mt-8 space-y-3">
@@ -71,7 +71,7 @@ export default function Post() {
 
   if (status === "error") {
     return (
-      <Container size="narrow" className="py-24 text-center">
+      <Container size="narrow" className="pt-40 pb-24 text-center">
         <h1 className="text-3xl font-bold">This article could not be loaded</h1>
         <p className="mt-3 text-ink-600 dark:text-ink-300">Please check your connection and try again.</p>
         <Button className="mt-6" onClick={() => window.location.reload()}>Reload</Button>
@@ -108,22 +108,22 @@ export default function Post() {
       <ReadingProgress />
 
       <article>
-        <header className="border-b border-ink-200 bg-white dark:border-ink-800 dark:bg-ink-900/60">
-          <Container size="narrow" className="py-12 sm:py-16">
-            <Link to="/articles" className="inline-flex items-center gap-1.5 text-sm font-semibold text-ink-600 hover:text-ink-900 dark:text-ink-300 dark:hover:text-white">
+        <Stage as="header">
+          <Container className="pt-32 pb-14 sm:pt-40 sm:pb-16">
+            <Link to="/articles" className="inline-flex items-center gap-1.5 text-sm font-medium text-ink-300 transition hover:text-white">
               <ArrowLeft className="h-4 w-4" aria-hidden="true" /> All articles
             </Link>
             <div className="mt-6 flex flex-wrap gap-2">
               {(post.categories || []).filter(Boolean).map((category) => (
-                <Link key={category._id} to={`/category/${category.slug}`}>
-                  <Badge tone="brand">{category.title}</Badge>
+                <Link key={category._id} to={`/category/${category.slug}`} className="rounded-full bg-white/10 px-3 py-1 text-xs font-semibold text-white ring-1 ring-white/15 transition hover:bg-white/15">
+                  {category.title}
                 </Link>
               ))}
             </div>
-            <h1 className="mt-4 text-4xl leading-[1.12] font-bold text-balance sm:text-5xl">{post.title}</h1>
-            {post.lead && <p className="mt-5 text-xl leading-relaxed text-ink-600 dark:text-ink-300">{post.lead}</p>}
-            <div className="mt-6 flex flex-wrap items-center gap-x-5 gap-y-2 text-sm text-ink-500 dark:text-ink-400">
-              {post.author?.name && <span className="font-semibold text-ink-800 dark:text-ink-100">{post.author.name}</span>}
+            <h1 className="mt-5 max-w-4xl text-4xl leading-[1.08] font-semibold text-balance sm:text-5xl">{post.title}</h1>
+            {post.lead && <p className="mt-5 max-w-3xl text-xl leading-relaxed text-ink-300">{post.lead}</p>}
+            <div className="mt-7 flex flex-wrap items-center gap-x-5 gap-y-2 text-sm text-ink-300">
+              {post.author?.name && <span className="font-semibold text-white">{post.author.name}</span>}
               {post.publishedAt && (
                 <span className="inline-flex items-center gap-1.5">
                   <CalendarDays className="h-4 w-4" aria-hidden="true" />
@@ -133,7 +133,7 @@ export default function Post() {
               <span className="inline-flex items-center gap-1.5"><Clock className="h-4 w-4" aria-hidden="true" /> {minutes} min read</span>
             </div>
           </Container>
-        </header>
+        </Stage>
 
         <Container className="grid gap-12 py-12 lg:grid-cols-[1fr_15rem]">
           <div className="min-w-0">
@@ -149,8 +149,8 @@ export default function Post() {
 
           {toc.length > 1 && (
             <aside className="hidden lg:block">
-              <nav aria-label="On this page" className="sticky top-28">
-                <p className="font-mono text-xs font-semibold tracking-[0.14em] text-ink-500 uppercase dark:text-ink-400">On this page</p>
+              <nav aria-label="On this page" className="sticky top-24">
+                <p className="text-xs font-semibold tracking-[0.08em] text-ink-500 uppercase dark:text-ink-400">On this page</p>
                 <ul className="mt-4 space-y-1 border-l border-ink-200 dark:border-ink-800">
                   {toc.map((item, index) => (
                     <li key={`${item.id}-${index}`}>

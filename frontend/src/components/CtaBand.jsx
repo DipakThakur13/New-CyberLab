@@ -1,22 +1,20 @@
 import { ArrowRight } from "lucide-react";
 import { Button } from "./ui/Button.jsx";
-import { Container } from "./ui/Layout.jsx";
+import { Container, Stage } from "./ui/Layout.jsx";
 
 export function CtaBand({
-  title = "Start with a free outside check",
-  text = "We look at your website and email domain the way an attacker would and send you a one-page report. No cost, no obligation.",
-  primary = { label: "Get my free check", to: "/free-check" },
+  title = "Start with a free check of your website",
+  text = "See what an attacker can see about your business in ten seconds. No cost, no sign-up.",
+  primary = { label: "Check my site", to: "/tools/security-check" },
   secondary = { label: "See pricing and offers", to: "/pricing" },
 }) {
   return (
-    <section className="surface-dark relative overflow-hidden">
-      <div className="bg-grid pointer-events-none absolute inset-0 [mask-image:radial-gradient(ellipse_at_center,black,transparent_70%)]" aria-hidden="true" />
-      <div className="pointer-events-none absolute -bottom-32 left-1/2 h-72 w-[40rem] -translate-x-1/2 rounded-full bg-brand-500/20 blur-3xl" aria-hidden="true" />
-      <Container className="relative py-16 text-center sm:py-20">
-        <h2 className="mx-auto max-w-2xl text-3xl leading-tight font-bold text-balance sm:text-4xl">{title}</h2>
-        <p className="mx-auto mt-4 max-w-xl text-lg leading-relaxed text-ink-300">{text}</p>
-        <div className="mt-8 flex flex-wrap justify-center gap-3">
-          <Button to={primary.to} size="lg">
+    <Stage as="section">
+      <Container className="py-24 text-center sm:py-32">
+        <h2 className="rise mx-auto max-w-3xl text-4xl leading-[1.06] font-semibold text-balance sm:text-6xl">{title}</h2>
+        <p className="mx-auto mt-5 max-w-xl text-lg leading-relaxed text-ink-300 sm:text-xl">{text}</p>
+        <div className="mt-9 flex flex-wrap justify-center gap-3">
+          <Button to={primary.to} size="lg" variant="light">
             {primary.label} <ArrowRight className="h-4 w-4" aria-hidden="true" />
           </Button>
           {secondary && (
@@ -26,6 +24,6 @@ export function CtaBand({
           )}
         </div>
       </Container>
-    </section>
+    </Stage>
   );
 }

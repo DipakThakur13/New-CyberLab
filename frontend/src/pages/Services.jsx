@@ -23,7 +23,7 @@ const JSON_LD = {
   })),
 };
 
-function ServiceBlock({ service, flip }) {
+function ServiceBlock({ service, flip, number }) {
   const ctaTo = service.cta.to || `/contact?kind=${service.cta.kind}`;
   return (
     <article id={service.id} className="scroll-mt-28 border-t border-ink-200 py-14 first:border-t-0 first:pt-0 dark:border-ink-800">
@@ -33,7 +33,7 @@ function ServiceBlock({ service, flip }) {
             <span className="inline-flex h-12 w-12 items-center justify-center rounded-xl bg-brand-100 text-brand-700 dark:bg-brand-500/15 dark:text-brand-300">
               <service.icon className="h-6 w-6" aria-hidden="true" />
             </span>
-            <span className="font-mono text-xs font-semibold tracking-[0.14em] text-ink-500 dark:text-ink-400">{service.code}</span>
+            <span className="text-sm font-semibold text-ink-500 tabular-nums dark:text-ink-400">{number}</span>
             {service.badge && <Badge tone="amber">{service.badge}</Badge>}
           </div>
           <h2 className="mt-5 text-3xl font-bold">{service.name}</h2>
@@ -67,7 +67,7 @@ function ServiceBlock({ service, flip }) {
 
         <div className="space-y-6">
           <Card className="p-6">
-            <h3 className="font-mono text-xs font-semibold tracking-[0.14em] text-ink-500 uppercase dark:text-ink-400">What it covers</h3>
+            <h3 className="text-xs font-semibold tracking-[0.08em] text-ink-500 uppercase dark:text-ink-400">What it covers</h3>
             <dl className="mt-4 divide-y divide-ink-100 dark:divide-ink-800">
               {service.covers.map((item) => (
                 <div key={item.title} className="py-3 first:pt-0 last:pb-0">
@@ -79,7 +79,7 @@ function ServiceBlock({ service, flip }) {
           </Card>
           {service.deliverables.length > 0 && (
             <Card className="border-brand-200 bg-brand-50/60 p-6 dark:border-brand-500/20 dark:bg-brand-500/5">
-              <h3 className="font-mono text-xs font-semibold tracking-[0.14em] text-brand-800 uppercase dark:text-brand-300">What you receive</h3>
+              <h3 className="text-xs font-semibold tracking-[0.08em] text-brand-800 uppercase dark:text-brand-300">What you receive</h3>
               <ul className="mt-4 space-y-2.5">
                 {service.deliverables.map((item) => (
                   <li key={item} className="flex items-start gap-3 text-[0.95rem] leading-relaxed text-ink-800 dark:text-ink-100">
@@ -120,7 +120,7 @@ export default function Services() {
       <Section>
         <Container>
           {SERVICES.map((service, index) => (
-            <ServiceBlock key={service.id} service={service} flip={index % 2 === 1} />
+            <ServiceBlock key={service.id} service={service} flip={index % 2 === 1} number={`${String(index + 1).padStart(2, "0")} / ${String(SERVICES.length).padStart(2, "0")}`} />
           ))}
         </Container>
       </Section>

@@ -64,7 +64,8 @@ createServer((req, res) => {
     }
     for (const rule of redirects) {
       if (rule.re.test(pathname)) {
-        res.writeHead(rule.permanent ? 308 : 307, { location: rule.destination });
+        // Like Vercel, carry the visitor's query string over to the new address.
+        res.writeHead(rule.permanent ? 308 : 307, { location: rule.destination + (rule.destination.includes("?") ? "" : url.search) });
         return res.end();
       }
     }

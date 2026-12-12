@@ -1,0 +1,77 @@
+// The free tools, in the order they are shown.
+import { BellRing, ClipboardCheck, FileText, KeyRound, Link2, ScanSearch, ShieldCheck } from "lucide-react";
+
+export const TOOLS = [
+  {
+    id: "security-check",
+    to: "/tools/security-check",
+    icon: ShieldCheck,
+    name: "Website security check",
+    kind: "Security",
+    time: "10 seconds",
+    blurb: "HTTPS, certificate, security headers, SPF, DKIM and DMARC for any domain, graded A to F and explained in plain words.",
+    runs: "On our server",
+  },
+  {
+    id: "dpdp-website-check",
+    to: "/tools/dpdp-website-check",
+    icon: ScanSearch,
+    name: "DPDP website check",
+    kind: "DPDP",
+    time: "15 seconds",
+    blurb: "Reads your home page and privacy notice and checks them against what the DPDP Act expects: notice, consent, trackers, forms.",
+    runs: "On our server",
+  },
+  {
+    id: "dpdp-readiness",
+    to: "/tools/dpdp-readiness",
+    icon: ClipboardCheck,
+    name: "DPDP readiness self-check",
+    kind: "DPDP",
+    time: "3 minutes",
+    blurb: "Thirteen questions about how your business handles personal data. You get a score and the gaps to close first.",
+    runs: "In your browser",
+  },
+  {
+    id: "privacy-notice",
+    to: "/tools/privacy-notice",
+    icon: FileText,
+    name: "Privacy notice builder",
+    kind: "DPDP",
+    time: "5 minutes",
+    blurb: "Answer a few questions and get a plain-language privacy notice draft that covers what the DPDP Rules ask a notice to contain.",
+    runs: "In your browser",
+  },
+  {
+    id: "breach-response",
+    to: "/tools/breach-response",
+    icon: BellRing,
+    name: "Breach response planner",
+    kind: "DPDP",
+    time: "5 minutes",
+    blurb: "Enter when you found out. Get your 72-hour deadline, a step-by-step plan and draft notices for the Board and affected people.",
+    runs: "In your browser",
+  },
+  {
+    id: "link-check",
+    to: "/tools/link-check",
+    icon: Link2,
+    name: "Suspicious link checker",
+    kind: "Security",
+    time: "Instant",
+    blurb: "Paste a link from an email, SMS or WhatsApp message. See where it really goes and the warning signs, without opening it.",
+    runs: "In your browser",
+  },
+  {
+    id: "password-strength",
+    to: "/tools/password-strength",
+    icon: KeyRound,
+    name: "Password strength",
+    kind: "Security",
+    time: "Instant",
+    blurb: "See how long a password would resist guessing and what makes it weak. Nothing you type leaves your device.",
+    runs: "In your browser",
+  },
+];
+
+export const toolById = (id) => TOOLS.find((tool) => tool.id === id);

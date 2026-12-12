@@ -4,52 +4,99 @@
 /* Dark mode is a class on <html>, set before first paint by /theme-init.js. */
 @custom-variant dark (&:where(.dark, .dark *));
 
+/*
+ * Design language
+ * ---------------
+ * Three ideas, borrowed in spirit from the platforms people already use:
+ *   glass     translucent, blurred surfaces that float above the page
+ *   material  quiet layered neutrals, large soft radii, light that follows the pointer
+ *   neon      a moving multi-colour glow reserved for the one thing we want touched
+ * Text uses each device's own system typeface, so nothing has to download.
+ */
 @theme {
-  --font-sans: "Inter Variable", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Noto Sans", sans-serif;
-  --font-display: "Plus Jakarta Sans Variable", "Inter Variable", ui-sans-serif, system-ui, sans-serif;
-  --font-mono: "JetBrains Mono Variable", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI Variable Text", "Segoe UI", Roboto, "Inter Variable", "Helvetica Neue", Arial, system-ui, sans-serif;
+  --font-display: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI Variable Display", "Segoe UI", Roboto, "Inter Variable", "Helvetica Neue", Arial, system-ui, sans-serif;
+  --font-mono: ui-monospace, "SF Mono", "Cascadia Mono", "Segoe UI Mono", "Roboto Mono", Menlo, Consolas, monospace;
 
-  /* Ink: the navy that carries the brand in both themes. */
-  --color-ink-50: #f5f7fb;
-  --color-ink-100: #e8ecf4;
-  --color-ink-200: #d0d8e7;
-  --color-ink-300: #a9b6cf;
-  --color-ink-400: #7a89a8;
-  --color-ink-500: #586889;
-  --color-ink-600: #414f70;
-  --color-ink-700: #2b3756;
-  --color-ink-800: #18223b;
-  --color-ink-850: #111a30;
-  --color-ink-900: #0b1222;
-  --color-ink-950: #060b17;
+  /* Ink: neutral greys, from paper to true black. */
+  --color-ink-50: #f5f5f7;
+  --color-ink-100: #ebebf0;
+  --color-ink-200: #dcdce3;
+  --color-ink-300: #b9b9c4;
+  --color-ink-400: #8f8f9b;
+  --color-ink-500: #6b6b77;
+  --color-ink-600: #50505a;
+  --color-ink-700: #3a3a42;
+  --color-ink-800: #26262c;
+  --color-ink-850: #1b1b20;
+  --color-ink-900: #121216;
+  --color-ink-950: #08080a;
 
-  /* Brand: a clear teal-mint. Reads as "safe", not "hacker green". */
-  --color-brand-50: #effefa;
-  --color-brand-100: #cafdf0;
-  --color-brand-200: #95f9e2;
-  --color-brand-300: #57edd0;
-  --color-brand-400: #24d6b9;
-  --color-brand-500: #0bbaa0;
-  --color-brand-600: #069683;
-  --color-brand-700: #0a776a;
-  --color-brand-800: #0d5f56;
-  --color-brand-900: #104e48;
-  --color-brand-950: #022f2d;
+  /* Brand: the blue used for actions and links. */
+  --color-brand-50: #eef5ff;
+  --color-brand-100: #d9e8ff;
+  --color-brand-200: #bcd6ff;
+  --color-brand-300: #8ebbff;
+  --color-brand-400: #5996ff;
+  --color-brand-500: #3373f6;
+  --color-brand-600: #1f57e3;
+  --color-brand-700: #1a45c4;
+  --color-brand-800: #1b3a9c;
+  --color-brand-900: #1b357b;
+  --color-brand-950: #14214d;
 
-  --shadow-card: 0 1px 2px rgb(11 18 34 / 0.04), 0 8px 24px -12px rgb(11 18 34 / 0.12);
-  --shadow-lift: 0 2px 4px rgb(11 18 34 / 0.06), 0 18px 40px -16px rgb(11 18 34 / 0.22);
+  /* Neon: the four lights of the glow. */
+  --color-neon-cyan: #22d3ee;
+  --color-neon-blue: #4f8cff;
+  --color-neon-violet: #a66bff;
+  --color-neon-pink: #ff5fa8;
 
-  --animate-fade-up: fade-up 0.5s ease-out both;
+  --radius-lg: 0.75rem;
+  --radius-xl: 1rem;
+  --radius-2xl: 1.5rem;
+  --radius-3xl: 2rem;
+
+  --shadow-card: 0 1px 1px rgb(0 0 0 / 0.03), 0 10px 30px -18px rgb(0 0 0 / 0.18);
+  --shadow-lift: 0 2px 6px rgb(0 0 0 / 0.05), 0 26px 50px -24px rgb(0 0 0 / 0.32);
+
   --animate-pulse-dot: pulse-dot 2s ease-in-out infinite;
 
-  @keyframes fade-up {
-    from { opacity: 0; transform: translateY(8px); }
-    to { opacity: 1; transform: translateY(0); }
-  }
   @keyframes pulse-dot {
     0%, 100% { opacity: 1; transform: scale(1); }
     50% { opacity: 0.45; transform: scale(0.8); }
   }
+}
+
+@property --neon-angle {
+  syntax: "<angle>";
+  initial-value: 0deg;
+  inherits: false;
+}
+
+@keyframes neon-spin {
+  to { --neon-angle: 360deg; }
+}
+@keyframes rise {
+  from { opacity: 0; transform: translateY(28px) scale(0.985); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes drift {
+  0%, 100% { transform: translate3d(0, 0, 0) scale(1); }
+  50% { transform: translate3d(3%, -4%, 0) scale(1.08); }
+}
+
+:root {
+  --neon: conic-gradient(from var(--neon-angle), var(--color-neon-cyan), var(--color-neon-blue), var(--color-neon-violet), var(--color-neon-pink), #ffb86b, var(--color-neon-cyan));
+  --glass-bg: rgb(255 255 255 / 0.72);
+  --glass-border: rgb(0 0 0 / 0.07);
+  --glass-shine: rgb(255 255 255 / 0.9);
+  --reveal: rgb(31 87 227 / 0.1);
+}
+.dark {
+  --glass-bg: rgb(30 30 36 / 0.6);
+  --glass-border: rgb(255 255 255 / 0.1);
+  --glass-shine: rgb(255 255 255 / 0.08);
+  --reveal: rgb(255 255 255 / 0.09);
 }
 
 @layer base {
@@ -59,15 +106,18 @@
     text-rendering: optimizeLegibility;
   }
   body {
-    @apply bg-ink-50 font-sans text-ink-800 antialiased;
+    @apply bg-ink-50 font-sans text-ink-700 antialiased;
   }
   .dark body {
-    @apply bg-ink-950 text-ink-200;
+    @apply bg-ink-950 text-ink-300;
   }
   h1, h2, h3, h4 {
     font-family: var(--font-display);
-    letter-spacing: -0.025em;
-    @apply text-ink-900;
+    letter-spacing: -0.022em;
+    @apply text-ink-950;
+  }
+  h1 {
+    letter-spacing: -0.035em;
   }
   .dark :is(h1, h2, h3, h4) {
     @apply text-white;
@@ -75,10 +125,10 @@
   :focus-visible {
     outline: 2px solid var(--color-brand-500);
     outline-offset: 2px;
-    border-radius: 6px;
+    border-radius: 8px;
   }
   ::selection {
-    background: color-mix(in oklab, var(--color-brand-400) 40%, transparent);
+    background: color-mix(in oklab, var(--color-neon-blue) 35%, transparent);
   }
   summary {
     cursor: pointer;
@@ -96,29 +146,140 @@
   }
 }
 
-/* Faint blueprint grid used behind dark hero sections. */
-@utility bg-grid {
-  background-image:
-    linear-gradient(to right, rgb(255 255 255 / 0.045) 1px, transparent 1px),
-    linear-gradient(to bottom, rgb(255 255 255 / 0.045) 1px, transparent 1px);
-  background-size: 44px 44px;
-}
-
-/* Always-dark surface (hero, CTA bands): headings inside are white in both themes. */
+/* ---- Stage: the always-dark surface used for heroes, call-outs and the footer. ---- */
 @utility surface-dark {
-  @apply bg-ink-900 text-ink-200;
+  --glass-bg: rgb(28 28 34 / 0.55);
+  --glass-border: rgb(255 255 255 / 0.12);
+  --glass-shine: rgb(255 255 255 / 0.1);
+  --reveal: rgb(255 255 255 / 0.1);
+  @apply bg-black text-ink-300;
   & :is(h1, h2, h3, h4) {
     @apply text-white;
   }
 }
 
+/* Soft coloured light behind a stage. Plain gradients: no blur filter, so it is cheap to paint. */
+@utility aurora {
+  background-image:
+    radial-gradient(52% 60% at 12% -8%, rgb(34 211 238 / 0.3), transparent 62%),
+    radial-gradient(46% 56% at 88% 0%, rgb(166 107 255 / 0.34), transparent 62%),
+    radial-gradient(40% 48% at 56% 104%, rgb(255 95 168 / 0.2), transparent 64%),
+    radial-gradient(30% 36% at 40% 30%, rgb(79 140 255 / 0.18), transparent 70%);
+}
+@utility aurora-drift {
+  animation: drift 18s ease-in-out infinite;
+  will-change: transform;
+}
+
+@utility bg-grid {
+  background-image:
+    linear-gradient(to right, rgb(255 255 255 / 0.05) 1px, transparent 1px),
+    linear-gradient(to bottom, rgb(255 255 255 / 0.05) 1px, transparent 1px);
+  background-size: 56px 56px;
+}
+
+/* ---- Glass: a translucent, blurred panel with a lit top edge. ---- */
+@utility glass {
+  background: var(--glass-bg);
+  border: 1px solid var(--glass-border);
+  box-shadow: inset 0 1px 0 var(--glass-shine), var(--shadow-card);
+  -webkit-backdrop-filter: blur(22px) saturate(170%);
+  backdrop-filter: blur(22px) saturate(170%);
+}
+
+/* ---- Neon: a slowly turning multi-colour edge with a glow. Wrap an opaque child in it. ---- */
+@utility neon {
+  position: relative;
+  z-index: 0;
+  padding: 1.5px;
+  background: var(--neon);
+  animation: neon-spin 7s linear infinite;
+  &::after {
+    content: "";
+    position: absolute;
+    inset: -2px;
+    z-index: -1;
+    border-radius: inherit;
+    background: var(--neon);
+    filter: blur(22px);
+    opacity: 0.6;
+    animation: neon-spin 7s linear infinite;
+  }
+}
+/* The same light, but only while hovered or focused. */
+@utility neon-hover {
+  position: relative;
+  z-index: 0;
+  &::after {
+    content: "";
+    position: absolute;
+    inset: -1px;
+    z-index: -1;
+    border-radius: inherit;
+    background: var(--neon);
+    filter: blur(16px);
+    opacity: 0;
+    transition: opacity 0.35s ease;
+    animation: neon-spin 7s linear infinite paused;
+  }
+  &:is(:hover, :focus-visible)::after {
+    opacity: 0.7;
+    animation-play-state: running;
+  }
+}
+@utility text-neon {
+  background: linear-gradient(100deg, var(--color-neon-cyan), var(--color-neon-blue) 35%, var(--color-neon-violet) 68%, var(--color-neon-pink));
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+/* ---- Reveal: light that follows the pointer across a card. ---- */
+[data-reveal] {
+  position: relative;
+}
+[data-reveal]::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.3s ease;
+  background: radial-gradient(340px circle at var(--mx, 50%) var(--my, 0%), var(--reveal), transparent 65%);
+}
+[data-reveal]:hover::before {
+  opacity: 1;
+}
+
+/* ---- Rise: content eases in as it scrolls into view. Pure CSS; ignored where unsupported. ---- */
+@utility rise {
+  @media (prefers-reduced-motion: no-preference) {
+    @supports (animation-timeline: view()) {
+      animation: rise linear both;
+      animation-timeline: view();
+      animation-range: entry 0% entry 42%;
+    }
+  }
+}
+
 @utility link {
-  @apply font-medium text-brand-700 underline decoration-brand-500/40 underline-offset-4 transition hover:decoration-brand-500 dark:text-brand-300;
+  @apply font-medium text-brand-600 underline decoration-brand-500/35 underline-offset-4 transition hover:decoration-brand-500 dark:text-brand-300;
 }
 
 @utility field {
-  @apply block w-full rounded-lg border border-ink-200 bg-white px-3.5 py-2.5 text-[0.95rem] text-ink-900 shadow-sm transition placeholder:text-ink-400 focus:border-brand-500 focus:ring-2 focus:ring-brand-500/25 focus:outline-none dark:border-ink-700 dark:bg-ink-900 dark:text-white dark:placeholder:text-ink-500;
+  @apply block w-full rounded-xl border border-ink-200 bg-white px-4 py-3 text-[0.95rem] text-ink-950 transition placeholder:text-ink-400 focus:border-brand-500 focus:ring-4 focus:ring-brand-500/15 focus:outline-none dark:border-ink-700 dark:bg-ink-900 dark:text-white dark:placeholder:text-ink-500;
   &[aria-invalid="true"] {
-    @apply border-rose-500 focus:border-rose-500 focus:ring-rose-500/25;
+    @apply border-rose-500 focus:border-rose-500 focus:ring-rose-500/15;
   }
+}
+
+/* Drop-downs get the same shape as text fields, with their own arrow. */
+select.field {
+  appearance: none;
+  padding-right: 2.75rem;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2371717a' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 0.9rem center;
+  background-size: 1.1rem;
 }

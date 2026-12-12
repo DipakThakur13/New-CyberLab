@@ -1,62 +1,39 @@
-import { Suspense, lazy } from "react";
-import { Navigate, Route, Routes } from "react-router";
+import { Suspense } from "react";
+import { Navigate, Route, Routes, useLocation } from "react-router";
 import { Layout } from "./components/layout/Layout.jsx";
-import About from "./pages/About.jsx";
-import Articles from "./pages/Articles.jsx";
-import Contact from "./pages/Contact.jsx";
-import Dpdp from "./pages/Dpdp.jsx";
-import FreeCheck from "./pages/FreeCheck.jsx";
-import Guard from "./pages/Guard.jsx";
-import Home from "./pages/Home.jsx";
-import { Disclosure, Privacy, Terms } from "./pages/Legal.jsx";
-import News from "./pages/News.jsx";
-import NotFound from "./pages/NotFound.jsx";
-import Partners from "./pages/Partners.jsx";
-import Pricing from "./pages/Pricing.jsx";
-import ReadinessCheck from "./pages/ReadinessCheck.jsx";
-import Services from "./pages/Services.jsx";
-
-// Article pages pull in the rich-text renderer and syntax highlighter, so they
-// load on demand instead of weighing down every other page.
-const Post = lazy(() => import("./pages/Post.jsx"));
-const Category = lazy(() => import("./pages/Category.jsx"));
+import { MOVED, ROUTES, getPage } from "./pages/registry.js";
 
 function PageLoading() {
   return (
-    <div className="mx-auto max-w-3xl px-5 py-24" role="status" aria-live="polite">
-      <div className="h-8 w-2/3 animate-pulse rounded bg-ink-200 dark:bg-ink-800" />
-      <div className="mt-6 h-4 w-full animate-pulse rounded bg-ink-200 dark:bg-ink-800" />
-      <div className="mt-3 h-4 w-5/6 animate-pulse rounded bg-ink-200 dark:bg-ink-800" />
+    <div className="surface-dark min-h-[70vh] px-5 pt-44" role="status" aria-live="polite">
+      <div className="mx-auto max-w-6xl">
+        <div className="h-12 w-2/3 animate-pulse rounded-2xl bg-white/10" />
+        <div className="mt-6 h-5 w-1/2 animate-pulse rounded-xl bg-white/10" />
+      </div>
       <span className="sr-only">Loading…</span>
     </div>
   );
 }
 
+/** Keeps the query string and #anchor when an old address is opened. */
+function Moved({ to }) {
+  const { search, hash } = useLocation();
+  return <Navigate to={`${to}${search}${hash}`} replace />;
+}
+
 export default function App() {
+  const NotFound = getPage("NotFound");
   return (
     <Layout>
       <Suspense fallback={<PageLoading />}>
         <Routes>
-          <Route path="/" element={<Home />} />
-          <Route path="/services" element={<Services />} />
-          <Route path="/dpdp" element={<Dpdp />} />
-          <Route path="/dpdp/readiness-check" element={<ReadinessCheck />} />
-          <Route path="/pricing" element={<Pricing />} />
-          <Route path="/free-check" element={<FreeCheck />} />
-          <Route path="/news" element={<News />} />
-          <Route path="/articles" element={<Articles />} />
-          <Route path="/category/:slug" element={<Category />} />
-          <Route path="/post/:slug" element={<Post />} />
-          <Route path="/guard" element={<Guard />} />
-          <Route path="/partners" element={<Partners />} />
-          <Route path="/about" element={<About />} />
-          <Route path="/contact" element={<Contact />} />
-          <Route path="/privacy" element={<Privacy />} />
-          <Route path="/terms" element={<Terms />} />
-          <Route path="/responsible-disclosure" element={<Disclosure />} />
-          {/* Addresses from the old site */}
-          <Route path="/categories" element={<Navigate to="/articles" replace />} />
-          <Route path="/offers" element={<Navigate to="/pricing" replace />} />
+          {ROUTES.map((route) => {
+            const Page = getPage(route.page);
+            return <Route key={route.path} path={route.path} element={<Page />} />;
+          })}
+          {MOVED.map((item) => (
+            <Route key={item.from} path={item.from} element={<Moved to={item.to} />} />
+          ))}
           <Route path="*" element={<NotFound />} />
         </Routes>
       </Suspense>

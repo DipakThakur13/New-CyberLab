@@ -17,12 +17,12 @@ export function ThemeToggle() {
     <button
       type="button"
       onClick={toggle}
-      className="inline-flex h-10 w-10 items-center justify-center rounded-lg text-ink-600 transition hover:bg-ink-100 dark:text-ink-300 dark:hover:bg-ink-800"
+      className="inline-flex h-10 w-10 items-center justify-center rounded-full text-ink-200 transition hover:bg-white/10 hover:text-white"
       aria-label="Switch between light and dark theme"
       title="Switch theme"
     >
-      <Sun className="hidden h-5 w-5 dark:block" aria-hidden="true" />
-      <Moon className="h-5 w-5 dark:hidden" aria-hidden="true" />
+      <Sun className="hidden h-[1.15rem] w-[1.15rem] dark:block" aria-hidden="true" />
+      <Moon className="h-[1.15rem] w-[1.15rem] dark:hidden" aria-hidden="true" />
     </button>
   );
 }

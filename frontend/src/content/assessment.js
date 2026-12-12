@@ -90,7 +90,7 @@ export const QUESTIONS = [
 ];
 
 export const BANDS = [
-  { min: 85, id: "strong", label: "Well prepared", tone: "brand", text: "You have most of the basics in place. An independent audit will confirm it and give you evidence to show." },
+  { min: 85, id: "strong", label: "Well prepared", tone: "emerald", text: "You have most of the basics in place. An independent audit will confirm it and give you evidence to show." },
   { min: 60, id: "progress", label: "On the way", tone: "sky", text: "You have made a real start. Close the gaps below and you will be in good shape before the deadline." },
   { min: 35, id: "gaps", label: "Significant gaps", tone: "amber", text: "Several core safeguards are missing. Start with the top three items below; they reduce the most risk." },
   { min: 0, id: "exposed", label: "High exposure", tone: "rose", text: "Most of what the Act expects is not yet in place. That is common for small businesses, and it is fixable — begin with the top three items below." },

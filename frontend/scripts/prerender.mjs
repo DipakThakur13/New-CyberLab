@@ -16,11 +16,30 @@ const SSR_ENTRY = path.resolve("dist-ssr/entry-server.js");
 const SEO_BLOCK = /<!--seo-->[\s\S]*?<!--\/seo-->/;
 const ROOT_TAG = '<div id="root"><!--app-html--></div>';
 
-function page(template, { head, html = "", prerenderedPath }) {
+function page(template, { head, html = "", prerenderedPath, preload = "" }) {
   const attr = prerenderedPath ? ` data-prerendered="${prerenderedPath}"` : "";
   return template
-    .replace(SEO_BLOCK, () => head)
+    .replace(SEO_BLOCK, () => head + preload)
     .replace(ROOT_TAG, () => `<div id="root"${attr}>${html}</div>`);
+}
+
+/**
+ * Pages load on demand, which would normally mean: fetch the main script, run
+ * it, and only then discover the page's own script. These hints let the
+ * browser fetch both at once.
+ */
+function preloadTags(manifest, source) {
+  const entry = Object.values(manifest).find((item) => item.isEntry);
+  const already = new Set([entry?.file, ...(entry?.imports || []).map((key) => manifest[key]?.file)]);
+  const files = new Set();
+  const visit = (key) => {
+    const item = manifest[key];
+    if (!item || files.has(item.file)) return;
+    if (!already.has(item.file)) files.add(item.file);
+    (item.imports || []).forEach(visit);
+  };
+  visit(source);
+  return [...files].map((file) => `\n    <link rel="modulepreload" crossorigin href="/${file}" />`).join("");
 }
 
 async function write(relative, contents) {
@@ -62,28 +81,30 @@ export async function prerender() {
     throw new Error("index.html is missing the <!--seo--> block or the #root placeholder.");
   }
   const server = await import(pathToFileURL(SSR_ENTRY).href);
-  const { render, renderHead, postMeta, STATIC_ROUTES, SITE, SANITY } = server;
+  const { render, renderHead, postMeta, sourceFor, STATIC_ROUTES, SITE, SANITY } = server;
+  const manifest = JSON.parse(await readFile(path.join(DIST, ".vite/manifest.json"), "utf8"));
+  const preloadFor = (url) => preloadTags(manifest, sourceFor(url));
 
   console.log("\nPrerendering pages");
   const urls = [];
   for (const route of STATIC_ROUTES) {
     const { html, head } = render(route.path);
     const file = route.path === "/" ? "index.html" : `${route.path.slice(1)}/index.html`;
-    await write(file, page(template, { head, html, prerenderedPath: route.path }));
+    await write(file, page(template, { head, html, prerenderedPath: route.path, preload: preloadFor(route.path) }));
     urls.push({ loc: route.path, priority: route.priority, changefreq: route.changefreq });
     console.log(`  ✓ ${route.path}`);
   }
 
   // 404 page (real 404 status on Vercel) and the empty shell for dynamic routes.
   const notFound = render("/__not-found__");
-  await write("404.html", page(template, { head: notFound.head, html: notFound.html, prerenderedPath: "*" }));
+  await write("404.html", page(template, { head: notFound.head, html: notFound.html, prerenderedPath: "*", preload: preloadFor("/__not-found__") }));
   await write("shell.html", page(template, { head: renderHead({}) }));
   console.log("  ✓ 404.html, shell.html");
 
   // Articles: write the head tags now so link previews work; the body renders in the browser.
   const posts = await fetchPosts(SANITY);
   for (const post of posts) {
-    await write(`post/${post.slug}/index.html`, page(template, { head: renderHead(postMeta(post)) }));
+    await write(`post/${post.slug}/index.html`, page(template, { head: renderHead(postMeta(post)), preload: preloadFor(`/post/${post.slug}`) }));
     urls.push({ loc: `/post/${post.slug}`, lastmod: post._updatedAt, priority: 0.6, changefreq: "monthly" });
   }
   if (posts.length) console.log(`  ✓ ${posts.length} article page(s)`);

@@ -12,42 +12,41 @@ export function Container({ className, size = "default", children, ...rest }) {
 export function Section({ className, tone = "plain", children, ...rest }) {
   const tones = {
     plain: "",
-    muted: "bg-white dark:bg-ink-900/60 border-y border-ink-100 dark:border-ink-800",
+    muted: "bg-white dark:bg-ink-900/70",
     dark: "surface-dark",
   };
   return (
-    <section className={cx("py-16 sm:py-20", tones[tone], className)} {...rest}>
+    <section className={cx("py-20 sm:py-28", tones[tone], className)} {...rest}>
       {children}
     </section>
   );
 }
 
 export function Eyebrow({ children, className }) {
-  return (
-    <p className={cx("font-mono text-xs font-semibold tracking-[0.14em] text-brand-700 uppercase dark:text-brand-300", className)}>
-      {children}
-    </p>
-  );
+  return <p className={cx("text-sm font-semibold tracking-tight text-brand-600 dark:text-brand-300", className)}>{children}</p>;
 }
 
 export function SectionHeading({ eyebrow, title, lead, align = "left", as: Tag = "h2", className, onDark = false }) {
   return (
-    <div className={cx("max-w-2xl", align === "center" && "mx-auto text-center", className)}>
+    <div className={cx("rise max-w-2xl", align === "center" && "mx-auto text-center", className)}>
       {eyebrow && <Eyebrow className={onDark ? "!text-brand-300" : undefined}>{eyebrow}</Eyebrow>}
-      <Tag className="mt-3 text-3xl leading-tight font-bold text-balance sm:text-4xl">{title}</Tag>
+      <Tag className="mt-2 text-4xl leading-[1.08] font-semibold text-balance sm:text-5xl">{title}</Tag>
       {lead && (
-        <p className={cx("mt-4 text-lg leading-relaxed text-pretty", onDark ? "text-ink-300" : "text-ink-600 dark:text-ink-300")}>{lead}</p>
+        <p className={cx("mt-5 text-lg leading-relaxed text-pretty sm:text-xl", onDark ? "text-ink-300" : "text-ink-600 dark:text-ink-300")}>{lead}</p>
       )}
     </div>
   );
 }
 
-export function Card({ as: Tag = "div", className, interactive = false, children, ...rest }) {
+/** A panel. `interactive` adds the lift and the light that follows the pointer. */
+export function Card({ as: Tag = "div", className, interactive = false, glass = false, children, ...rest }) {
   return (
     <Tag
+      {...(interactive ? { "data-reveal": "" } : {})}
       className={cx(
-        "rounded-2xl border border-ink-200/80 bg-white shadow-card dark:border-ink-800 dark:bg-ink-900",
-        interactive && "transition duration-200 hover:-translate-y-0.5 hover:border-brand-400/60 hover:shadow-lift",
+        "rounded-2xl",
+        glass ? "glass" : "border border-ink-200/70 bg-white shadow-card dark:border-white/10 dark:bg-ink-900",
+        interactive && "transition duration-300 hover:-translate-y-1 hover:shadow-lift",
         className,
       )}
       {...rest}
@@ -58,13 +57,14 @@ export function Card({ as: Tag = "div", className, interactive = false, children
 }
 
 const BADGE_TONES = {
-  neutral: "bg-ink-100 text-ink-700 dark:bg-ink-800 dark:text-ink-200",
-  brand: "bg-brand-100 text-brand-800 dark:bg-brand-500/15 dark:text-brand-300",
+  neutral: "bg-ink-100 text-ink-700 dark:bg-white/10 dark:text-ink-200",
+  brand: "bg-brand-100 text-brand-800 dark:bg-brand-500/20 dark:text-brand-200",
+  emerald: "bg-emerald-100 text-emerald-800 dark:bg-emerald-500/15 dark:text-emerald-300",
   amber: "bg-amber-100 text-amber-900 dark:bg-amber-400/15 dark:text-amber-300",
   rose: "bg-rose-100 text-rose-800 dark:bg-rose-500/15 dark:text-rose-300",
   sky: "bg-sky-100 text-sky-800 dark:bg-sky-500/15 dark:text-sky-300",
   violet: "bg-violet-100 text-violet-800 dark:bg-violet-500/15 dark:text-violet-300",
-  dark: "bg-white/10 text-white ring-1 ring-white/15",
+  dark: "bg-white/10 text-white ring-1 ring-white/15 backdrop-blur-md",
 };
 
 export function Badge({ tone = "neutral", className, children }) {
@@ -75,18 +75,30 @@ export function Badge({ tone = "neutral", className, children }) {
   );
 }
 
-/** Dark banner at the top of inner pages. */
-export function PageHero({ eyebrow, title, lead, children, className }) {
+/** The dark, softly lit stage at the top of every page. */
+export function Stage({ className, children, glow = true, as: Tag = "div" }) {
   return (
-    <header className={cx("surface-dark relative overflow-hidden", className)}>
-      <div className="bg-grid pointer-events-none absolute inset-0 [mask-image:radial-gradient(ellipse_at_top,black,transparent_75%)]" aria-hidden="true" />
-      <div className="pointer-events-none absolute -top-40 right-[-10%] h-96 w-96 rounded-full bg-brand-500/20 blur-3xl" aria-hidden="true" />
-      <Container className="relative py-14 sm:py-20">
+    <Tag className={cx("surface-dark relative isolate overflow-hidden", className)}>
+      {glow && (
+        <>
+          <div className="aurora aurora-drift pointer-events-none absolute -inset-[10%] -z-10" aria-hidden="true" />
+          <div className="bg-grid pointer-events-none absolute inset-0 -z-10 [mask-image:radial-gradient(ellipse_at_top,black,transparent_72%)]" aria-hidden="true" />
+        </>
+      )}
+      {children}
+    </Tag>
+  );
+}
+
+export function PageHero({ eyebrow, title, lead, children, className, align = "left" }) {
+  return (
+    <Stage as="header" className={className}>
+      <Container className={cx("pt-36 pb-16 sm:pt-44 sm:pb-24", align === "center" && "text-center")}>
         {eyebrow && <Eyebrow className="!text-brand-300">{eyebrow}</Eyebrow>}
-        <h1 className="mt-3 max-w-3xl text-4xl leading-[1.1] font-bold text-balance sm:text-5xl">{title}</h1>
-        {lead && <p className="mt-5 max-w-2xl text-lg leading-relaxed text-pretty text-ink-300">{lead}</p>}
-        {children && <div className="mt-8">{children}</div>}
+        <h1 className={cx("mt-3 max-w-4xl text-5xl leading-[1.04] font-semibold text-balance sm:text-6xl", align === "center" && "mx-auto")}>{title}</h1>
+        {lead && <p className={cx("mt-6 max-w-2xl text-lg leading-relaxed text-pretty text-ink-300 sm:text-xl", align === "center" && "mx-auto")}>{lead}</p>}
+        {children && <div className="mt-9">{children}</div>}
       </Container>
-    </header>
+    </Stage>
   );
 }

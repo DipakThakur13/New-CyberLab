@@ -1,21 +1,24 @@
-import { Link } from "react-router";
-import { ArrowRight, Check, CircleAlert, FileText, Rss, ShieldCheck } from "lucide-react";
+import { useState } from "react";
+import { Link, useNavigate } from "react-router";
+import { ArrowRight, ArrowUpRight, Check, CircleAlert, Globe, RotateCcw, Rss } from "lucide-react";
 import { ArticleCard } from "../components/ArticleCard.jsx";
 import { CtaBand } from "../components/CtaBand.jsx";
-import { DeadlineCountdown } from "../components/DeadlineCountdown.jsx";
-import { DomainCheckInput } from "../components/DomainCheckInput.jsx";
+import { DeadlineChip, DeadlineCountdown } from "../components/DeadlineCountdown.jsx";
+import { NeonInput } from "../components/NeonInput.jsx";
 import { NewsCard, NewsSkeleton } from "../components/NewsCard.jsx";
 import { OfferCard } from "../components/OfferCard.jsx";
 import { Button } from "../components/ui/Button.jsx";
 import { Faq, faqJsonLd } from "../components/ui/Faq.jsx";
-import { Badge, Card, Container, Eyebrow, Section, SectionHeading } from "../components/ui/Layout.jsx";
+import { Badge, Card, Container, Eyebrow, Section, SectionHeading, Stage } from "../components/ui/Layout.jsx";
 import { DPDP_DEADLINE_LABEL, SITE } from "../config/site.js";
 import { DPDP_FACTS } from "../content/dpdp.js";
 import { activeOffers } from "../content/pricing.js";
-import { INDUSTRIES, PRINCIPLES, PROCESS, SERVICES } from "../content/services.js";
+import { INDUSTRIES, PRINCIPLES, PROCESS, SERVICES, serviceLabel } from "../content/services.js";
+import { TOOLS } from "../content/tools.js";
 import { useNews } from "../hooks/useNews.js";
 import { useNow } from "../hooks/useNow.js";
 import { useSanityQuery } from "../hooks/usePosts.js";
+import { cx } from "../lib/format.js";
 import { Seo } from "../lib/head.jsx";
 import { QUERIES } from "../lib/sanity.js";
 
@@ -37,8 +40,12 @@ const HOME_FAQ = [
     a: `From ${DPDP_DEADLINE_LABEL}, every business that handles personal data must take “reasonable security safeguards” and report breaches. An audit shows where you stand on those duties and gives you evidence that you acted.`,
   },
   {
+    q: "Are the free tools really free?",
+    a: "Yes. There is no sign-up and no limit beyond fair use. The checks that run in your browser never send what you type anywhere; the two website checks only read what your site already shows to every visitor.",
+  },
+  {
     q: "What does it cost?",
-    a: "Audits start at ₹15,000 with a fixed price by company size, paid half at the start and half on delivery. The first outside check is free.",
+    a: "Audits start at ₹15,000 with a fixed price by company size, paid half at the start and half on delivery.",
   },
 ];
 
@@ -64,58 +71,105 @@ const ORGANISATION_JSON_LD = [
   faqJsonLd(HOME_FAQ),
 ];
 
+const TRUST = ["Led by a Certified Ethical Hacker", "Written permission before every test", "Fixed prices from ₹15,000", "Pay half on delivery"];
+
+function HeroCheck() {
+  const navigate = useNavigate();
+  const [domain, setDomain] = useState("");
+  const submit = (event) => {
+    event.preventDefault();
+    const value = domain.trim();
+    navigate(value ? `/tools/security-check?domain=${encodeURIComponent(value)}` : "/tools/security-check");
+  };
+  return <NeonInput id="hero-domain" label="Your website or email domain" value={domain} onChange={setDomain} onSubmit={submit} button="Check my site" icon={Globe} />;
+}
+
+/** An illustration of what a customer receives. Clearly labelled as a sample. */
 function SampleReport() {
   const findings = [
-    { level: "Urgent", tone: "rose", title: "Admin login is open to the whole internet", fix: "Restrict it to your office and add two-step sign-in." },
-    { level: "Urgent", tone: "rose", title: "Anyone can send email as your domain", fix: "Publish SPF and DMARC records. 20 minutes." },
-    { level: "Important", tone: "amber", title: "Two staff laptops are not encrypted", fix: "Turn on BitLocker. A lost laptop then stays a lost laptop." },
+    { tone: "rose", level: "Urgent", title: "Admin login is open to the whole internet", fix: "Restrict it to your office and add two-step sign-in." },
+    { tone: "rose", level: "Urgent", title: "Anyone can send email as your domain", fix: "Publish SPF and DMARC records. Twenty minutes." },
+    { tone: "amber", level: "Important", title: "Two staff laptops are not encrypted", fix: "Turn on BitLocker. A lost laptop then stays a lost laptop." },
   ];
   return (
-    <div className="relative">
-      <div className="absolute -inset-4 rounded-[2rem] bg-brand-500/10 blur-2xl" aria-hidden="true" />
-      <figure className="relative rounded-2xl border border-white/10 bg-ink-850 shadow-2xl">
-        <div className="flex items-center justify-between border-b border-white/10 px-5 py-3">
-          <div className="flex items-center gap-2 text-sm font-medium text-ink-200">
-            <FileText className="h-4 w-4 text-brand-400" aria-hidden="true" /> Security report
+    <figure className="glass rise mx-auto max-w-4xl rounded-[2rem] p-2 text-left">
+      <div className="rounded-[1.6rem] bg-ink-950/60 p-5 sm:p-7">
+        <div className="flex items-center justify-between gap-3">
+          <div>
+            <p className="text-sm font-semibold text-white">Security report</p>
+            <p className="text-xs text-ink-400">Plain language. Ranked by urgency. A fix for every finding.</p>
           </div>
           <Badge tone="dark">Sample</Badge>
         </div>
-        <div className="space-y-3 p-5">
-          <div className="grid grid-cols-3 gap-2 text-center">
-            {[["2", "Urgent", "text-rose-300"], ["4", "Important", "text-amber-300"], ["7", "Minor", "text-ink-200"]].map(([count, label, color]) => (
-              <div key={label} className="rounded-lg bg-white/5 py-2.5">
-                <div className={`font-display text-2xl font-bold ${color}`}>{count}</div>
-                <div className="text-[0.7rem] tracking-wide text-ink-300 uppercase">{label}</div>
+        <div className="mt-5 grid gap-4 md:grid-cols-[0.8fr_1.2fr]">
+          <div className="space-y-3">
+            <div className="grid grid-cols-3 gap-2">
+              {[["2", "Urgent", "text-rose-300"], ["4", "Important", "text-amber-300"], ["7", "Minor", "text-ink-100"]].map(([count, label, color]) => (
+                <div key={label} className="rounded-2xl bg-white/[0.06] py-3 text-center">
+                  <div className={cx("font-display text-3xl font-semibold", color)}>{count}</div>
+                  <div className="text-[0.68rem] tracking-wide text-ink-300 uppercase">{label}</div>
+                </div>
+              ))}
+            </div>
+            <div className="rounded-2xl bg-white/[0.06] p-4">
+              <div className="flex items-center justify-between text-sm">
+                <span className="font-medium text-ink-100">DPDP security checklist</span>
+                <span className="text-ink-300">5 of 12</span>
               </div>
-            ))}
+              <div className="mt-2.5 h-2 overflow-hidden rounded-full bg-white/10" aria-hidden="true">
+                <div className="h-full w-5/12 rounded-full bg-gradient-to-r from-neon-cyan via-neon-blue to-neon-violet" />
+              </div>
+            </div>
+            <div className="flex items-center justify-between gap-3 rounded-2xl bg-white/[0.06] p-4 text-sm">
+              <span className="inline-flex items-center gap-2 font-medium text-ink-100">
+                <RotateCcw className="h-4 w-4 text-emerald-400" aria-hidden="true" /> Free retest
+              </span>
+              <span className="text-ink-300">within 30 days</span>
+            </div>
           </div>
-          {findings.map((finding) => (
-            <div key={finding.title} className="rounded-lg border border-white/10 bg-white/[0.03] p-3.5">
-              <div className="flex items-start gap-2.5">
-                <CircleAlert className={`mt-0.5 h-4 w-4 shrink-0 ${finding.tone === "rose" ? "text-rose-400" : "text-amber-400"}`} aria-hidden="true" />
+          <ul className="space-y-2.5">
+            {findings.map((finding) => (
+              <li key={finding.title} className="flex items-start gap-3 rounded-2xl bg-white/[0.06] p-4">
+                <CircleAlert className={cx("mt-0.5 h-4 w-4 shrink-0", finding.tone === "rose" ? "text-rose-400" : "text-amber-400")} aria-hidden="true" />
                 <div>
                   <p className="text-sm leading-snug font-semibold text-white">{finding.title}</p>
                   <p className="mt-1 text-[0.82rem] leading-snug text-ink-300">
                     <span className="font-semibold text-brand-300">Fix:</span> {finding.fix}
                   </p>
                 </div>
-              </div>
-            </div>
-          ))}
-          <div className="rounded-lg bg-white/5 p-3.5">
-            <div className="flex items-center justify-between text-[0.82rem]">
-              <span className="font-medium text-ink-200">DPDP security checklist</span>
-              <span className="font-mono text-ink-300">5 of 12 in place</span>
-            </div>
-            <div className="mt-2 h-2 overflow-hidden rounded-full bg-white/10" aria-hidden="true">
-              <div className="h-full w-5/12 rounded-full bg-gradient-to-r from-brand-400 to-brand-500" />
-            </div>
-          </div>
+              </li>
+            ))}
+          </ul>
         </div>
-        <figcaption className="border-t border-white/10 px-5 py-2.5 text-center text-xs text-ink-300">
-          Illustration of a CyberLab report. Not a real customer.
-        </figcaption>
-      </figure>
+      </div>
+      <figcaption className="px-5 py-3 text-center text-xs text-ink-400">Illustration of a CyberLab report. Not a real customer.</figcaption>
+    </figure>
+  );
+}
+
+function ToolsBento() {
+  // Two wide tiles, three narrow, two wide: seven tools on a six-column grid.
+  const span = (index) => (index < 2 || index > 4 ? "md:col-span-3" : "md:col-span-2");
+  return (
+    <div className="mt-12 grid gap-5 md:grid-cols-6">
+      {TOOLS.map((tool, index) => (
+        <Card key={tool.id} interactive className={cx("rise group relative flex flex-col p-7", span(index))}>
+          <div className="flex items-center justify-between">
+            <span className="inline-flex h-12 w-12 items-center justify-center rounded-2xl bg-ink-950 text-white dark:bg-white/10">
+              <tool.icon className="h-5 w-5" aria-hidden="true" />
+            </span>
+            <Badge tone={tool.kind === "DPDP" ? "violet" : "sky"}>{tool.kind}</Badge>
+          </div>
+          <h3 className="mt-6 text-xl font-semibold">
+            <Link to={tool.to} className="after:absolute after:inset-0 after:rounded-2xl">{tool.name}</Link>
+          </h3>
+          <p className="mt-2 leading-relaxed text-ink-600 dark:text-ink-300">{tool.blurb}</p>
+          <p className="mt-auto flex items-center justify-between pt-6 text-sm text-ink-500 dark:text-ink-400">
+            <span>{tool.time} · {tool.runs.toLowerCase()}</span>
+            <ArrowUpRight className="h-5 w-5 text-ink-400 transition group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-hover:text-brand-600" aria-hidden="true" />
+          </p>
+        </Card>
+      ))}
     </div>
   );
 }
@@ -125,28 +179,24 @@ function LatestNews() {
   const now = useNow(60_000);
   const items = data?.items?.slice(0, 6) || [];
   return (
-    <Section>
+    <Section tone="muted">
       <Container>
         <div className="flex flex-wrap items-end justify-between gap-4">
-          <SectionHeading
-            eyebrow="Live cyber news"
-            title="What is happening right now"
-            lead="Cybercrime, data breaches and new threats from India and around the world, updated through the day."
-          />
+          <SectionHeading eyebrow="Live cyber news" title="What is happening right now." lead="Cybercrime, data breaches and new threats from India and around the world, updated through the day." />
           <Button to="/news" variant="outline">
             <Rss className="h-4 w-4" aria-hidden="true" /> All cyber news
           </Button>
         </div>
-        <div className="mt-10 grid gap-5 sm:grid-cols-2 lg:grid-cols-3" aria-busy={status === "loading"}>
+        <div className="mt-12 grid gap-5 sm:grid-cols-2 lg:grid-cols-3" aria-busy={status === "loading"}>
           {status === "loading" && !items.length && <NewsSkeleton count={6} />}
           {items.map((item) => (
             <NewsCard key={item.id} item={item} now={now} compact />
           ))}
         </div>
         {status === "error" && !items.length && (
-          <Card className="mt-10 p-6 text-center">
+          <Card className="mt-12 p-8 text-center">
             <p className="text-ink-600 dark:text-ink-300">The news feed could not be loaded just now.</p>
-            <Button variant="outline" size="sm" className="mt-3" onClick={reload}>Try again</Button>
+            <Button variant="outline" size="sm" className="mt-4" onClick={reload}>Try again</Button>
           </Card>
         )}
       </Container>
@@ -161,10 +211,10 @@ function LatestArticles() {
     <Section tone="muted">
       <Container>
         <div className="flex flex-wrap items-end justify-between gap-4">
-          <SectionHeading eyebrow="Insights" title="Guides from our team" lead="Practical security write-ups, tutorials and explainers." />
+          <SectionHeading eyebrow="Insights" title="Guides from our team." lead="Practical security write-ups, tutorials and explainers." />
           <Button to="/articles" variant="outline">All articles</Button>
         </div>
-        <div className="mt-10 grid gap-6 md:grid-cols-3">
+        <div className="mt-12 grid gap-6 md:grid-cols-3">
           {data.map((post) => (
             <ArticleCard key={post._id} post={post} />
           ))}
@@ -176,165 +226,146 @@ function LatestArticles() {
 
 export default function Home() {
   const now = useNow();
-  const offers = activeOffers(now).filter((offer) => ["founding", "split", "free-check"].includes(offer.id));
-  const mainServices = SERVICES.slice(0, 3);
+  const offers = activeOffers(now).filter((offer) => ["founding", "split", "education"].includes(offer.id));
+  const [audit, vapt, dpdp, ...others] = SERVICES;
 
   return (
     <>
       <Seo path="/" jsonLd={ORGANISATION_JSON_LD} />
 
       {/* Hero */}
-      <section className="surface-dark relative overflow-hidden">
-        <div className="bg-grid pointer-events-none absolute inset-0 [mask-image:radial-gradient(ellipse_at_top_left,black,transparent_70%)]" aria-hidden="true" />
-        <div className="pointer-events-none absolute -top-48 -left-24 h-[32rem] w-[32rem] rounded-full bg-brand-500/20 blur-3xl" aria-hidden="true" />
-        <Container className="relative grid items-center gap-12 py-16 sm:py-20 lg:grid-cols-[1.1fr_0.9fr] lg:py-24">
-          <div>
-            <Badge tone="dark" className="!px-3 !py-1.5 text-left !whitespace-normal">
-              <ShieldCheck className="h-3.5 w-3.5 shrink-0 text-brand-300" aria-hidden="true" /> Security and DPDP compliance for small businesses in India
-            </Badge>
-            <h1 className="mt-6 text-4xl leading-[1.08] font-bold text-balance sm:text-5xl lg:text-[3.5rem]">
-              Get secure and <span className="bg-gradient-to-r from-brand-300 to-brand-500 bg-clip-text text-transparent">DPDP-ready</span> before {DPDP_DEADLINE_LABEL}.
-            </h1>
-            <p className="mt-6 max-w-xl text-lg leading-relaxed text-pretty text-ink-300">
-              CyberLab tests your website, email, network and laptops the way an attacker would, fixes what is exposed, and gives you a
-              plain-language report you can show your customers and auditors.
-            </p>
-            <div className="mt-8 flex flex-wrap gap-3">
-              <Button to="/free-check" size="lg">
-                Get a free security check <ArrowRight className="h-4 w-4" aria-hidden="true" />
-              </Button>
-              <Button to="/pricing" size="lg" variant="outline-light">
-                Pricing and offers
-              </Button>
-            </div>
-            <ul className="mt-8 grid max-w-xl gap-x-6 gap-y-2 text-sm text-ink-200 sm:grid-cols-2">
-              {[
-                "Led by a Certified Ethical Hacker (CEH)",
-                "Written permission before every test",
-                "Fixed prices from ₹15,000",
-                "Reports in plain language",
-                "Pay half on delivery",
-                "Free retest after you fix",
-              ].map((point) => (
-                <li key={point} className="flex items-center gap-2">
-                  <Check className="h-4 w-4 shrink-0 text-brand-400" aria-hidden="true" /> {point}
-                </li>
-              ))}
-            </ul>
+      <Stage as="section">
+        <Container className="pt-36 pb-20 text-center sm:pt-48 sm:pb-28">
+          <Link to="/dpdp" className="glass inline-flex items-center gap-2.5 rounded-full py-1.5 pr-3 pl-3.5 text-sm text-ink-200 transition hover:text-white">
+            <span className="h-2 w-2 animate-pulse-dot rounded-full bg-amber-400" aria-hidden="true" />
+            <span><DeadlineChip /></span>
+            <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+          </Link>
+          <h1 className="mx-auto mt-8 max-w-5xl text-[2.9rem] leading-[1.02] font-semibold text-balance sm:text-7xl lg:text-[5.4rem]">
+            Secure your business. Be <span className="text-neon">DPDP-ready</span>.
+          </h1>
+          <p className="mx-auto mt-7 max-w-2xl text-lg leading-relaxed text-pretty text-ink-300 sm:text-xl">
+            CyberLab tests your website, email, network and laptops the way an attacker would, fixes what is exposed, and explains it in plain
+            language — before the DPDP duties apply on {DPDP_DEADLINE_LABEL}.
+          </p>
+          <div className="mx-auto mt-10 max-w-2xl">
+            <HeroCheck />
+            <p className="mt-4 text-sm text-ink-400">Free website security check · 10 seconds · nothing is scanned or attacked</p>
           </div>
-          <SampleReport />
+          <ul className="mx-auto mt-10 flex max-w-5xl flex-wrap justify-center gap-x-7 gap-y-2 text-sm text-ink-200">
+            {TRUST.map((point) => (
+              <li key={point} className="flex items-center gap-2">
+                <Check className="h-4 w-4 shrink-0 text-emerald-400" aria-hidden="true" /> {point}
+              </li>
+            ))}
+          </ul>
+          <div className="mt-16">
+            <SampleReport />
+          </div>
         </Container>
-      </section>
+      </Stage>
 
-      {/* Deadline */}
-      <section className="border-y border-ink-800 bg-ink-950 text-ink-200">
-        <Container className="grid items-center gap-8 py-10 lg:grid-cols-[auto_1fr]">
-          <div>
-            <p className="font-mono text-xs font-semibold tracking-[0.14em] text-amber-300 uppercase">Until the main DPDP duties apply</p>
-            <DeadlineCountdown className="mt-3" />
+      {/* Free tools */}
+      <Section>
+        <Container>
+          <div className="flex flex-wrap items-end justify-between gap-4">
+            <SectionHeading eyebrow="Free tools" title="Check it yourself, right now." lead="Seven tools for security and DPDP compliance. No sign-up, and most of them never send what you type anywhere." />
+            <Button to="/tools" variant="outline">All free tools</Button>
           </div>
-          <dl className="grid gap-6 sm:grid-cols-3 lg:pl-8">
+          <ToolsBento />
+        </Container>
+      </Section>
+
+      {/* Services */}
+      <Section tone="muted">
+        <Container>
+          <SectionHeading eyebrow="What we do" title="Find the problems. Fix them. Prove it." lead="Most breaches start with weak passwords, exposed admin panels, old software or bad cloud settings. We find those gaps, explain them in plain language and help you close them." />
+          <div className="mt-12 grid gap-5 lg:grid-cols-3">
+            {[audit, vapt, dpdp].map((service) => (
+              <Card key={service.id} interactive className="rise relative flex flex-col bg-ink-50 p-8 dark:bg-ink-850">
+                <span className="inline-flex h-12 w-12 items-center justify-center rounded-2xl bg-brand-600 text-white">
+                  <service.icon className="h-5 w-5" aria-hidden="true" />
+                </span>
+                <h3 className="mt-6 text-2xl leading-tight font-semibold">
+                  <Link to={`/services#${service.id}`} className="after:absolute after:inset-0 after:rounded-2xl">{service.name}</Link>
+                </h3>
+                <p className="mt-3 leading-relaxed text-ink-600 dark:text-ink-300">{service.summary}</p>
+                <p className="mt-auto pt-6 text-sm font-semibold text-ink-950 dark:text-white">{service.price}</p>
+              </Card>
+            ))}
+          </div>
+          <div className="mt-5 flex flex-wrap gap-2.5">
+            {others.map((service) => (
+              <Link
+                key={service.id}
+                to={service.cta.to || `/services#${service.id}`}
+                className="inline-flex items-center gap-2 rounded-full border border-ink-200 bg-ink-50 px-4 py-2 text-sm font-medium text-ink-800 transition hover:border-ink-400 dark:border-white/10 dark:bg-white/5 dark:text-ink-100 dark:hover:bg-white/10"
+              >
+                <service.icon className="h-4 w-4 text-brand-600 dark:text-brand-300" aria-hidden="true" /> {serviceLabel(service)}
+              </Link>
+            ))}
+            <Link to="/services" className="inline-flex items-center gap-1.5 rounded-full px-3 py-2 text-sm font-semibold text-brand-600 dark:text-brand-300">
+              All services <ArrowRight className="h-4 w-4" aria-hidden="true" />
+            </Link>
+          </div>
+        </Container>
+      </Section>
+
+      {/* DPDP deadline */}
+      <Stage as="section">
+        <Container className="grid items-center gap-12 py-24 sm:py-28 lg:grid-cols-2">
+          <div className="rise">
+            <Eyebrow className="!text-amber-300">India’s data protection law</Eyebrow>
+            <h2 className="mt-2 text-4xl leading-[1.06] font-semibold text-balance sm:text-5xl">The main DPDP duties apply from {DPDP_DEADLINE_LABEL}.</h2>
+            <p className="mt-5 text-lg leading-relaxed text-ink-300">
+              The Act applies to almost every business that keeps customer or employee data in digital form. Its largest penalty is for failing
+              to keep that data secure.
+            </p>
+            <DeadlineCountdown className="mt-8" />
+            <div className="mt-8 flex flex-wrap gap-3">
+              <Button to="/tools/dpdp-website-check" variant="light">Check my website for DPDP</Button>
+              <Button to="/dpdp" variant="outline-light">Read the plain-language guide</Button>
+            </div>
+          </div>
+          <dl className="grid gap-4">
             {DPDP_FACTS.map((fact) => (
-              <div key={fact.value} className="border-l-2 border-brand-500/60 pl-4">
-                <dt className="sr-only">{fact.label}</dt>
-                <dd>
-                  <span className="block font-display text-2xl font-bold text-white">{fact.value}</span>
-                  <span className="mt-1 block text-sm leading-snug text-ink-300">{fact.label}</span>
-                </dd>
+              <div key={fact.value} className="glass rise flex flex-col gap-2 rounded-3xl p-6 sm:flex-row sm:items-center sm:gap-6">
+                <dt className="order-2 leading-snug text-ink-300">{fact.label}</dt>
+                <dd className="order-1 shrink-0 font-display text-4xl font-semibold tracking-tight whitespace-nowrap text-white sm:w-56 sm:text-5xl">{fact.value}</dd>
               </div>
             ))}
           </dl>
         </Container>
-      </section>
-
-      {/* Services */}
-      <Section>
-        <Container>
-          <SectionHeading
-            eyebrow="What we do"
-            title="Find the problems. Fix them. Prove it."
-            lead="Most breaches start with weak passwords, exposed admin panels, old software or bad cloud settings. We find those gaps, explain them in plain language and help you close them."
-          />
-          <div className="mt-10 grid gap-6 lg:grid-cols-3">
-            {mainServices.map((service) => (
-              <Card key={service.id} interactive className="relative flex flex-col p-6">
-                <span className="inline-flex h-11 w-11 items-center justify-center rounded-xl bg-brand-100 text-brand-700 dark:bg-brand-500/15 dark:text-brand-300">
-                  <service.icon className="h-5 w-5" aria-hidden="true" />
-                </span>
-                <h3 className="mt-5 text-xl leading-snug font-bold">
-                  <Link to={`/services#${service.id}`} className="after:absolute after:inset-0 after:rounded-2xl">{service.name}</Link>
-                </h3>
-                <p className="mt-2 leading-relaxed text-ink-600 dark:text-ink-300">{service.summary}</p>
-                <p className="mt-auto pt-5 text-sm font-semibold text-ink-900 dark:text-white">{service.price}</p>
-              </Card>
-            ))}
-          </div>
-          <p className="mt-8 text-ink-600 dark:text-ink-300">
-            Also: cloud and configuration reviews, incident readiness, security awareness sessions, fixes and Boswas Guard monitoring.{" "}
-            <Link to="/services" className="link">See all services</Link>
-          </p>
-        </Container>
-      </Section>
-
-      {/* Instant check */}
-      <section className="surface-dark relative overflow-hidden">
-        <div className="pointer-events-none absolute top-0 right-0 h-80 w-80 rounded-full bg-brand-500/15 blur-3xl" aria-hidden="true" />
-        <Container className="relative grid items-center gap-10 py-16 lg:grid-cols-2">
-          <div>
-            <Eyebrow className="!text-brand-300">Free instant check</Eyebrow>
-            <h2 className="mt-3 text-3xl leading-tight font-bold text-balance sm:text-4xl">What can an outsider see about your business in 10 seconds?</h2>
-            <p className="mt-4 text-lg leading-relaxed text-ink-300">
-              Type your domain. We read your public DNS records and the headers your website sends to every visitor, then explain what we
-              find in plain words. Nothing is scanned or attacked.
-            </p>
-          </div>
-          <div className="rounded-2xl border border-white/10 bg-white/[0.04] p-6 sm:p-8">
-            <DomainCheckInput />
-            <ul className="mt-5 grid gap-2 text-sm text-ink-300 sm:grid-cols-2">
-              {["Can fraudsters email as you?", "Is your HTTPS set up correctly?", "Is your certificate about to expire?", "Are basic protections switched on?"].map((point) => (
-                <li key={point} className="flex items-start gap-2">
-                  <Check className="mt-0.5 h-4 w-4 shrink-0 text-brand-400" aria-hidden="true" /> {point}
-                </li>
-              ))}
-            </ul>
-          </div>
-        </Container>
-      </section>
+      </Stage>
 
       {/* Industries */}
-      <Section tone="muted">
+      <Section>
         <Container>
-          <SectionHeading
-            eyebrow="Who we work with"
-            title="Businesses that hold personal data and have no security team"
-            lead="If you keep customer, patient, student or employee records and nobody on your staff is paid to protect them, this is for you."
-          />
-          <div className="mt-10 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+          <SectionHeading eyebrow="Who we work with" title="Businesses that hold personal data and have no security team." lead="If you keep customer, patient, student or employee records and nobody on your staff is paid to protect them, this is for you." />
+          <div className="mt-12 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
             {INDUSTRIES.map((industry) => (
-              <div key={industry.name} className="relative rounded-2xl border border-ink-200 bg-ink-50 p-6 dark:border-ink-800 dark:bg-ink-900">
-                <industry.icon className="h-6 w-6 text-brand-600 dark:text-brand-400" aria-hidden="true" />
-                <h3 className="mt-4 text-lg font-bold">
+              <Card key={industry.name} interactive={Boolean(industry.to)} className="rise relative p-7">
+                <industry.icon className="h-7 w-7 text-brand-600 dark:text-brand-300" aria-hidden="true" />
+                <h3 className="mt-5 text-xl font-semibold">
                   {industry.to ? <Link to={industry.to} className="after:absolute after:inset-0 after:rounded-2xl">{industry.name}</Link> : industry.name}
                 </h3>
-                <p className="mt-1 text-sm font-medium text-ink-700 dark:text-ink-200">{industry.data}</p>
-                <p className="mt-2 text-sm leading-relaxed text-ink-600 dark:text-ink-400">{industry.risks}</p>
-              </div>
+                <p className="mt-1.5 text-sm font-medium text-ink-800 dark:text-ink-100">{industry.data}</p>
+                <p className="mt-2 text-[0.95rem] leading-relaxed text-ink-600 dark:text-ink-400">{industry.risks}</p>
+              </Card>
             ))}
           </div>
         </Container>
       </Section>
 
       {/* Process */}
-      <Section>
+      <Section tone="muted">
         <Container>
-          <SectionHeading eyebrow="How it works" title="From first look to fixed, in six steps" />
-          <ol className="mt-10 grid gap-x-8 gap-y-10 sm:grid-cols-2 lg:grid-cols-3">
+          <SectionHeading eyebrow="How it works" title="From first look to fixed, in six steps." lead="Agreed in writing before any testing starts. You always know what we are testing, what we found and what to fix first." />
+          <ol className="mt-12 grid gap-x-10 gap-y-12 sm:grid-cols-2 lg:grid-cols-3">
             {PROCESS.map((step, index) => (
-              <li key={step.title} className="relative pl-14">
-                <span className="absolute top-0 left-0 inline-flex h-10 w-10 items-center justify-center rounded-full bg-ink-900 font-mono text-sm font-bold text-brand-300 dark:bg-brand-500/15">
-                  {String(index + 1).padStart(2, "0")}
-                </span>
-                <h3 className="text-lg font-bold">{step.title}</h3>
+              <li key={step.title} className="rise">
+                <span className="text-neon font-display text-5xl font-semibold tracking-tight">{String(index + 1).padStart(2, "0")}</span>
+                <h3 className="mt-3 text-xl font-semibold">{step.title}</h3>
                 <p className="mt-2 leading-relaxed text-ink-600 dark:text-ink-300">{step.text}</p>
               </li>
             ))}
@@ -343,13 +374,13 @@ export default function Home() {
       </Section>
 
       {/* Offers */}
-      <Section tone="muted">
+      <Section>
         <Container>
           <div className="flex flex-wrap items-end justify-between gap-4">
-            <SectionHeading eyebrow="Offers" title="Easier on your budget" lead="Launch pricing for our first customers, and payment terms that keep the risk on our side." />
+            <SectionHeading eyebrow="Offers" title="Easier on your budget." lead="Launch pricing for our first customers, and payment terms that keep the risk on our side." />
             <Button to="/pricing" variant="outline">All prices and offers</Button>
           </div>
-          <div className="mt-10 grid gap-6 md:grid-cols-3">
+          <div className="mt-12 grid gap-5 md:grid-cols-3">
             {offers.map((offer) => (
               <OfferCard key={offer.id} offer={offer} showTerms={false} />
             ))}
@@ -360,32 +391,32 @@ export default function Home() {
       <LatestNews />
 
       {/* Principles */}
-      <Section tone="muted">
+      <Section>
         <Container>
-          <SectionHeading eyebrow="How we work" title="Security you can understand, from people who tell you the truth" />
-          <div className="mt-10 grid gap-x-8 gap-y-8 sm:grid-cols-2 lg:grid-cols-3">
+          <SectionHeading eyebrow="How we work" title="Security you can understand, from people who tell you the truth." />
+          <div className="mt-12 grid gap-x-10 gap-y-10 sm:grid-cols-2 lg:grid-cols-3">
             {PRINCIPLES.map((principle) => (
-              <div key={principle.title}>
-                <principle.icon className="h-6 w-6 text-brand-600 dark:text-brand-400" aria-hidden="true" />
-                <h3 className="mt-3 text-lg font-bold">{principle.title}</h3>
-                <p className="mt-1.5 leading-relaxed text-ink-600 dark:text-ink-300">{principle.text}</p>
+              <div key={principle.title} className="rise">
+                <principle.icon className="h-7 w-7 text-brand-600 dark:text-brand-300" aria-hidden="true" />
+                <h3 className="mt-4 text-xl font-semibold">{principle.title}</h3>
+                <p className="mt-2 leading-relaxed text-ink-600 dark:text-ink-300">{principle.text}</p>
               </div>
             ))}
           </div>
         </Container>
       </Section>
 
+      <LatestArticles />
+
       {/* FAQ */}
       <Section>
         <Container size="narrow">
-          <SectionHeading eyebrow="Questions" title="What owners ask us first" align="center" />
-          <div className="mt-10">
+          <SectionHeading eyebrow="Questions" title="What owners ask us first." align="center" />
+          <div className="mt-12">
             <Faq items={HOME_FAQ} />
           </div>
         </Container>
       </Section>
-
-      <LatestArticles />
 
       <CtaBand />
     </>
