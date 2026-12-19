@@ -137,6 +137,35 @@ export function detectThirdParties(html) {
   return THIRD_PARTIES.filter((item) => item.re.test(html)).map(({ name, kind, tracking }) => ({ name, kind, tracking }));
 }
 
+const TRACKING_COOKIE = /^(_ga($|_)|_gid$|_gat($|_)|_gcl_|_fbp$|_fbc$|_uetsid$|_uetvid$|_clck$|_clsk$|_hj|li_fat_id$|mp_|ajs_|amplitude|_tt_|hubspotutk$|__hs)/i;
+
+/** Cookie names only (never values) from initial Set-Cookie headers. */
+export function extractCookieNames(headers) {
+  const raw = [].concat(headers?.["set-cookie"] || []);
+  const seen = new Set();
+  const out = [];
+  for (const line of raw) {
+    const name = String(line || "").split("=")[0].trim();
+    if (!name || name.length > 80 || seen.has(name)) continue;
+    seen.add(name);
+    out.push({ name, tracking: TRACKING_COOKIE.test(name) });
+    if (out.length >= 20) break;
+  }
+  return out;
+}
+
+export function hasConsentModeDefault(html) {
+  return /gtag\s*\(\s*['"]consent['"]\s*,\s*['"]default['"]/i.test(html) || /\bconsent_default\b/i.test(html);
+}
+
+/** First privacy-relevant contact email found in the notice text, or null. */
+export function extractContactEmail(text) {
+  const all = String(text || "").match(/[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}/gi) || [];
+  if (!all.length) return null;
+  const preferred = all.find((email) => /^(privacy|dpo|grievance|nodal|data|compliance|legal|security|contact|support)/i.test(email));
+  return (preferred || all[0]).toLowerCase();
+}
+
 export function hasConsentPrompt(html, text) {
   return CONSENT_TOOL.test(html) || CONSENT_TEXT.test(text);
 }
@@ -252,10 +281,14 @@ export function buildReport({ domain, home, policy, policyUrl, policyLinked, now
   const third = detectThirdParties(html);
   const trackers = third.filter((t) => t.tracking);
   const prompt = hasConsentPrompt(html, text);
+  const consentMode = hasConsentModeDefault(html);
+  const cookies = extractCookieNames(home.headers);
+  const trackingCookies = cookies.filter((c) => c.tracking);
   const forms = analyzeForms(html);
   const personalForms = forms.filter((f) => f.personal);
   const noticeText = policy?.body ? mainText(policy.body) : "";
   const notice = analyzeNotice(noticeText);
+  const contactEmail = extractContactEmail(noticeText);
   const haveNotice = Boolean(policy?.ok && notice.words > 120);
 
   // 1. The notice
@@ -309,14 +342,32 @@ export function buildReport({ domain, home, policy, policyUrl, policyLinked, now
         "Sections 4–6"),
     );
   } else if (prompt) {
+    const usesGoogle = trackers.some((t) => t.name === "Google Analytics" || t.name === "Google Tag Manager");
+    const modeNote = usesGoogle
+      ? consentMode
+        ? " A Google Consent Mode default state was found in the HTML; verify analytics and ad storage start denied."
+        : " No Google Consent Mode default state was found in the HTML; verify GA/GTM tags stay blocked until consent."
+      : "";
     consentChecks.push(
-      check("trackers", "info", "Tracking tools", `${plural(trackers.length, "tracking tool")} found (${list(trackers.map((t) => t.name))}). A consent prompt is present; make sure these tools stay switched off until the visitor agrees.`, "Sections 4–6",
+      check("trackers", "info", "Tracking tools", `${plural(trackers.length, "tracking tool")} found (${list(trackers.map((t) => t.name))}). A consent prompt is present; make sure these tools stay switched off until the visitor agrees.${modeNote}`, "Sections 4–6",
         "In your consent tool, set analytics and advertising tags to load only after consent. Many sites show the banner but load the tags anyway."),
     );
   } else {
     consentChecks.push(
       check("trackers", "fail", "Tracking tools", `${plural(trackers.length, "tracking tool")} ${trackers.length === 1 ? "loads" : "load"} as soon as the page opens (${list(trackers.map((t) => t.name))}), and we saw no consent prompt.`, "Sections 4–6",
         "Ask before you track: add a consent prompt and load analytics and advertising tools only after the visitor agrees."),
+    );
+  }
+  if (trackingCookies.length > 0) {
+    consentChecks.push(
+      check(
+        "preconsent-cookies",
+        prompt ? "warn" : "fail",
+        "Tracking cookies set on first load",
+        `${plural(trackingCookies.length, "tracking cookie")} (${list(trackingCookies.map((c) => c.name))}) ${trackingCookies.length === 1 ? "was" : "were"} set before any consent interaction.`,
+        "Sections 4–6",
+        "Do not set analytics or advertising cookies until the visitor actively agrees.",
+      ),
     );
   }
   if (third.length && haveNotice) {
@@ -372,8 +423,10 @@ export function buildReport({ domain, home, policy, policyUrl, policyLinked, now
     title: pageTitle(html),
     checkedAt: new Date(now).toISOString(),
     summary: { inPlace, total: counted.length, level },
-    notice: { found: haveNotice, url: haveNotice ? policyUrl : null, linkedFromHome: Boolean(policyLinked), words: notice.words },
+    notice: { found: haveNotice, url: haveNotice ? policyUrl : null, linkedFromHome: Boolean(policyLinked), words: notice.words, contactEmail: haveNotice ? contactEmail : null },
     thirdParties: third,
+    cookies,
+    consentMode,
     groups,
     partial: Boolean(home.truncated) || text.length < 400,
   };

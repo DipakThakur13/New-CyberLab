@@ -197,7 +197,7 @@ export const SERVICES = [
 export const serviceLabel = (service) => service.short || service.name;
 
 export const PROCESS = [
-  { title: "Free outside check", text: "We look at your website and email domain from the outside and send a one-page summary. No cost, no obligation." },
+  { title: "Automated check or enquiry", text: "Run our free online check to spot obvious issues, or tell us about your business. Human reviews and fixes are paid services quoted upfront." },
   { title: "Scope, in writing", text: "We agree what is in scope, what testing is allowed and when. You sign it, and we sign an NDA if you want one. We never test without this." },
   { title: "Discover and test", text: "We map your systems and the personal data they hold, review settings, and run the authorised tests in the agreed time windows." },
   { title: "Report and walkthrough", text: "You get a plain-language report: what we found, why it matters and the order in which to fix it — and a call with the tester." },

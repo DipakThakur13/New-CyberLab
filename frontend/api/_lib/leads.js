@@ -4,6 +4,7 @@ import { normalizeDomain } from "./domain.js";
 
 export const LEAD_KINDS = ["free-check", "audit", "dpdp", "guard-waitlist", "partner", "contact"];
 export const TEAM_SIZES = ["1-10", "11-50", "51-200", "200+"];
+export const SOURCE_TOOLS = ["combined-check", "security-check", "dpdp-website-check", "dpdp-readiness", "privacy-notice", "breach-response", "vendor-clauses", "link-check", "password-strength"];
 export const CONSENT_VERSION = "2026-12";
 
 const EMAIL = /^[a-z0-9.!#$%&'*+/=?^_`{|}~-]{1,64}@[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)+$/i;
@@ -59,6 +60,9 @@ export function validateLead(input, { now = Date.now() } = {}) {
   const sector = oneLine(input.sector).slice(0, 60);
   const offer = /^[A-Z0-9-]{3,24}$/.test(oneLine(input.offer)) ? oneLine(input.offer) : "";
   const page = /^\/[a-z0-9/_-]{0,120}$/i.test(oneLine(input.page)) ? oneLine(input.page) : "";
+  const sourceTool = SOURCE_TOOLS.includes(input.sourceTool) ? input.sourceTool : "";
+  const toolScore = oneLine(input.toolScore).slice(0, 80);
+  const topIssues = tidy(input.topIssues).slice(0, 500);
 
   const message = tidy(input.message);
   if (message.length > 2000) errors.message = "Please keep your message under 2,000 characters.";
@@ -69,6 +73,6 @@ export function validateLead(input, { now = Date.now() } = {}) {
   if (Object.keys(errors).length) return { ok: false, errors };
   return {
     ok: true,
-    lead: { kind, name, email, phone, company, website, teamSize, sector, offer, page, message, consentVersion: CONSENT_VERSION },
+    lead: { kind, name, email, phone, company, website, teamSize, sector, offer, page, sourceTool, toolScore, topIssues, message, consentVersion: CONSENT_VERSION },
   };
 }

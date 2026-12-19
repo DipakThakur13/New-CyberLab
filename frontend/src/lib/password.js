@@ -123,3 +123,36 @@ export function assessPassword(password) {
 
   return { score, label: LABELS[score], bits, crackTime: humanTime(seconds), problems, tips };
 }
+
+// Memorable everyday words for local CSPRNG passphrase generation.
+const WORDS = [
+  "mango", "rickshaw", "violet", "thunder", "coconut", "banyan", "monsoon", "sparrow", "amber", "copper", "lantern", "pebble",
+  "cedar", "meadow", "saffron", "silver", "harbor", "canyon", "jasmine", "lotus", "river", "breeze", "comet", "falcon",
+  "marble", "orchid", "quartz", "timber", "velvet", "willow", "anchor", "bamboo", "cardamom", "dolphin", "emerald", "feather",
+  "granite", "horizon", "indigo", "jigsaw", "kettle", "lemon", "magnet", "nectar", "olive", "pepper", "quiver", "rocket",
+  "sandal", "temple", "umbrella", "voyage", "walnut", "zenith", "apricot", "bridge", "citadel", "drizzle", "eclipse", "fountain",
+  "ginger", "helmet", "island", "jungle", "kite", "lagoon", "mirage", "nutmeg", "oracle", "planet", "ripple", "summit",
+  "tulip", "valley", "wizard", "yonder", "beacon", "castle", "desert", "fabric", "garden", "hammer", "icicle", "jacket",
+  "kernel", "locket", "mosaic", "needle", "osprey", "pillar", "ribbon", "shield", "ticket", "vector", "window", "zephyr",
+];
+const ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789!@#$%&*-_=+";
+
+/** Uniform integer in [0, max) using Web Crypto (no modulo bias). */
+function randomInt(max) {
+  const limit = Math.floor(0x100000000 / max) * max;
+  const buf = new Uint32Array(1);
+  do {
+    globalThis.crypto.getRandomValues(buf);
+  } while (buf[0] >= limit);
+  return buf[0] % max;
+}
+
+export function generatePassphrase({ words = 4, separator = "-" } = {}) {
+  const count = Math.max(3, Math.min(8, Number(words) || 4));
+  return Array.from({ length: count }, () => WORDS[randomInt(WORDS.length)]).join(separator);
+}
+
+export function generatePassword({ length = 18 } = {}) {
+  const len = Math.max(12, Math.min(48, Number(length) || 18));
+  return Array.from({ length: len }, () => ALPHABET[randomInt(ALPHABET.length)]).join("");
+}

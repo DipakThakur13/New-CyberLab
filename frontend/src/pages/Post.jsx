@@ -166,7 +166,7 @@ export default function Post() {
         </Container>
       </article>
 
-      <CtaBand title="Want us to check your systems?" text="The same people who write these guides run our audits. Start with a free outside check of your website and email domain." />
+      <CtaBand title="Want us to check your systems?" text="The same people who write these guides run our audits. Start with our free automated website check." />
     </>
   );
 }

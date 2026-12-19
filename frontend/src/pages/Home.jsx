@@ -148,8 +148,8 @@ function SampleReport() {
 }
 
 function ToolsBento() {
-  // Two wide tiles, three narrow, two wide: seven tools on a six-column grid.
-  const span = (index) => (index < 2 || index > 4 ? "md:col-span-3" : "md:col-span-2");
+  // Featured combined check across the top, then two wide, three narrow, three narrow (9 tools on 6 cols).
+  const span = (index) => (index === 0 ? "md:col-span-6" : index < 3 ? "md:col-span-3" : "md:col-span-2");
   return (
     <div className="mt-12 grid gap-5 md:grid-cols-6">
       {TOOLS.map((tool, index) => (
@@ -158,7 +158,7 @@ function ToolsBento() {
             <span className="inline-flex h-12 w-12 items-center justify-center rounded-2xl bg-ink-950 text-white dark:bg-white/10">
               <tool.icon className="h-5 w-5" aria-hidden="true" />
             </span>
-            <Badge tone={tool.kind === "DPDP" ? "violet" : "sky"}>{tool.kind}</Badge>
+            <Badge tone={tool.kind === "DPDP" ? "violet" : tool.kind === "Security" ? "sky" : "brand"}>{tool.kind}</Badge>
           </div>
           <h3 className="mt-6 text-xl font-semibold">
             <Link to={tool.to} className="after:absolute after:inset-0 after:rounded-2xl">{tool.name}</Link>
@@ -269,7 +269,7 @@ export default function Home() {
       <Section>
         <Container>
           <div className="flex flex-wrap items-end justify-between gap-4">
-            <SectionHeading eyebrow="Free tools" title="Check it yourself, right now." lead="Seven tools for security and DPDP compliance. No sign-up, and most of them never send what you type anywhere." />
+            <SectionHeading eyebrow="Free tools" title="Check it yourself, right now." lead="Nine tools for security and DPDP compliance. No sign-up, and most of them never send what you type anywhere." />
             <Button to="/tools" variant="outline">All free tools</Button>
           </div>
           <ToolsBento />

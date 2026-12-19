@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { normalizeDomain } from "../api/_lib/domain.js";
 import { isPublicAddress, safeLookup } from "../api/_lib/netguard.js";
-import { evaluateDkim, evaluateDmarc, evaluateSpf, runChecks, score } from "../api/_lib/checks.js";
+import { countSpfLookups, evaluateDkim, evaluateDmarc, evaluateSpf, runChecks, score } from "../api/_lib/checks.js";
 
 describe("normalizeDomain", () => {
   it.each([
@@ -48,11 +48,16 @@ describe("email checks", () => {
     expect(evaluateSpf(["v=spf1 +all"]).status).toBe("fail");
     expect(evaluateSpf(["v=spf1 include:a.example"]).status).toBe("warn");
     expect(evaluateSpf(["v=spf1 -all", "v=spf1 include:b.example -all"]).status).toBe("fail");
+    expect(evaluateSpf(["v=spf1 ptr -all"]).status).toBe("warn");
+    expect(evaluateSpf(["v=spf1 " + Array.from({ length: 11 }, (_, i) => `include:s${i}.example`).join(" ") + " -all"]).status).toBe("fail");
+    expect(evaluateSpf(["v=spf1 " + Array.from({ length: 9 }, (_, i) => `include:s${i}.example`).join(" ") + " -all"]).status).toBe("warn");
+    expect(countSpfLookups("v=spf1 a mx ip4:1.2.3.4 include:_spf.google.com -all")).toBe(3);
     expect(evaluateSpf(null).status).toBe("info");
   });
   it("grades DMARC policies", () => {
     expect(evaluateDmarc([]).status).toBe("fail");
-    expect(evaluateDmarc(["v=DMARC1; p=none; rua=mailto:d@example.in"]).status).toBe("warn");
+    expect(evaluateDmarc(["v=DMARC1; p=none; rua=mailto:d@example.in"]).summary).toMatch(/reports to mailto:d@example\.in/);
+    expect(evaluateDmarc(["v=DMARC1; p=none"]).summary).toMatch(/no reporting address/);
     expect(evaluateDmarc(["v=DMARC1; p=quarantine; pct=25"]).status).toBe("warn");
     expect(evaluateDmarc(["v=DMARC1; p=reject"]).status).toBe("pass");
     expect(evaluateDmarc(["v=DMARC1;p=quarantine;sp=none"]).status).toBe("pass");
@@ -101,7 +106,8 @@ describe("runChecks", () => {
     expect(report.counts.fail).toBe(0);
     expect(report.checks.find((c) => c.id === "mx").summary).toMatch(/Google Workspace/);
     const byId = Object.fromEntries(report.checks.map((c) => [c.id, c.status]));
-    expect(byId).toMatchObject({ dkim: "pass", "mta-sts": "pass", caa: "pass", "security-txt": "pass", "tls-version": "pass" });
+    expect(byId).toMatchObject({ dkim: "pass", "mta-sts": "pass", caa: "pass", "security-txt": "pass", "tls-version": "pass", "referrer-policy": "info", "permissions-policy": "info", coop: "info" });
+    expect(report.technical).toMatchObject({ mxProvider: "google", dkimSelector: "google", spfLookups: 1, tls: "TLSv1.3" });
     expect(report.checks.find((c) => c.id === "dkim").summary).toMatch(/google/);
   });
 
@@ -140,12 +146,37 @@ describe("runChecks", () => {
 
     const missing = await runChecks("nope.example.in", { now: NOW, dns: dns({}), probe: async () => ({ ok: false }), fetch: noFetch });
     expect(missing).toEqual({ found: false });
+
+    const dnsDown = await runChecks("down.example.in", {
+      now: NOW,
+      dns: {
+        a: async () => null,
+        aaaa: async () => null,
+        mx: async () => null,
+        txt: async () => null,
+        caa: async () => null,
+      },
+      probe: async () => ({ ok: false }),
+      fetch: noFetch,
+    });
+    expect(dnsDown).toEqual({ found: false, reason: "dns_unavailable" });
   });
 
-  it("explains DKIM honestly when no common selector answers", () => {
+  it("explains DKIM honestly when no common selector answers or key is revoked", async () => {
     expect(evaluateDkim("selector1")).toMatchObject({ status: "pass" });
     expect(evaluateDkim("")).toMatchObject({ status: "info" });
     expect(evaluateDkim(null)).toMatchObject({ status: "info" });
+
+    const revoked = await runChecks("revoked.example.in", {
+      now: NOW,
+      dns: dns({
+        a: { "revoked.example.in": ["8.8.8.8"] },
+        txt: { "google._domainkey.revoked.example.in": ["v=DKIM1; k=rsa; p="] },
+      }),
+      probe: async () => ({ ok: true, status: 200, headers: goodHeaders, cert: { validTo: "2027-03-01T00:00:00.000Z", protocol: "TLSv1.3" } }),
+      fetch: noFetch,
+    });
+    expect(revoked.checks.find((c) => c.id === "dkim").status).toBe("info");
   });
 
   it("keeps scores between 0 and 100", () => {

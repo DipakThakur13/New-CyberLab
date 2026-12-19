@@ -68,13 +68,13 @@ export default function Pricing() {
     <>
       <Seo
         title="Pricing and offers — security audits from ₹15,000"
-        description="Fixed-price security audits for Indian small businesses from ₹15,000. Pay half on delivery. Current offers: 20% off for founding customers, discounts for schools and non-profits, and a free outside security check."
+        description="Fixed-price security audits for Indian small businesses from ₹15,000. Pay half on delivery. Current offers: 20% off for founding customers, discounts for schools and non-profits, and free automated checking tools."
         jsonLd={JSON_LD}
       />
       <PageHero
         eyebrow="Pricing and offers"
         title="Fixed prices. Half now, half when the report is in your hands."
-        lead="You know the cost before we start. No hourly billing, no surprises — and the first outside check is free."
+        lead="You know the cost before we start. No hourly billing, no surprises — our automated tools are free, and human reviews or fixes are fixed-price."
       >
         <div className="flex flex-wrap gap-3">
           <Button href="#offers">See current offers</Button>

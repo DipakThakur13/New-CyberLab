@@ -12,13 +12,21 @@ const base = {
 
 describe("validateLead", () => {
   it("accepts and normalises a good enquiry", () => {
-    const result = validateLead(base, { now: NOW });
+    const result = validateLead({ ...base, sourceTool: "security-check", toolScore: "Grade F · 28/100", topIssues: "HTTPS\nSPF record" }, { now: NOW });
     expect(result.ok).toBe(true);
     expect(result.lead).toMatchObject({
       kind: "audit", name: "Asha Rao", email: "asha@clinic.example.in", company: "Rao Clinic", website: "www.raoclinic.co.in",
       teamSize: "11-50", offer: "FOUNDING10", page: "/pricing",
+      sourceTool: "security-check", toolScore: "Grade F · 28/100", topIssues: "HTTPS\nSPF record",
     });
     expect(Object.keys(result.lead)).not.toContain("cl_hp");
+  });
+
+  it("accepts combined-check and vendor-clauses as valid sourceTools", () => {
+    const result = validateLead({ ...base, sourceTool: "combined-check", toolScore: "Security Grade D (48/100) · DPDP 6/12 (partial)" }, { now: NOW });
+    expect(result.ok).toBe(true);
+    expect(result.lead.sourceTool).toBe("combined-check");
+    expect(validateLead({ ...base, sourceTool: "vendor-clauses" }, { now: NOW }).lead.sourceTool).toBe("vendor-clauses");
   });
 
   it("requires consent, a name and a valid email", () => {
@@ -38,8 +46,10 @@ describe("validateLead", () => {
   });
 
   it("drops unexpected values instead of storing them", () => {
-    const { lead } = validateLead({ ...base, teamSize: "<script>", offer: "drop table", page: "https://evil.example", extra: "x" }, { now: NOW });
-    expect(lead).toMatchObject({ teamSize: "", offer: "", page: "" });
+    const { lead } = validateLead({ ...base, teamSize: "<script>", offer: "drop table", page: "https://evil.example", sourceTool: "evil-tool", toolScore: "x".repeat(200), topIssues: "y".repeat(700), extra: "x" }, { now: NOW });
+    expect(lead).toMatchObject({ teamSize: "", offer: "", page: "", sourceTool: "" });
+    expect(lead.toolScore.length).toBe(80);
+    expect(lead.topIssues.length).toBe(500);
     expect(lead.extra).toBeUndefined();
   });
 

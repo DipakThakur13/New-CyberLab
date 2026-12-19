@@ -1,6 +1,7 @@
 import { Clock, Mail, MessageCircle, Phone, ShieldCheck } from "lucide-react";
 import { LeadForm } from "../components/LeadForm.jsx";
 import { OfferCard } from "../components/OfferCard.jsx";
+import { OgBanner } from "../components/OgBanner.jsx";
 import { Card, Container, PageHero, Section } from "../components/ui/Layout.jsx";
 import { SITE } from "../config/site.js";
 import { AUDIT_PLANS, findOffer, isOfferActive } from "../content/pricing.js";
@@ -13,7 +14,7 @@ const TABS = [
   { kind: "contact", label: "General question" },
   { kind: "audit", label: "Security audit" },
   { kind: "dpdp", label: "DPDP readiness" },
-  { kind: "free-check", label: "Free check" },
+  { kind: "free-check", label: "Fix my website" },
 ];
 
 export default function Contact() {
@@ -69,10 +70,11 @@ export default function Contact() {
                 </button>
               ))}
             </div>
-            <LeadForm key={`${kind}-${offer?.code || ""}-${plan?.id || ""}`} kind={kind} defaults={defaults} />
+            <LeadForm key={`${kind}-${offer?.code || ""}-${plan?.id || ""}`} kind={kind} defaults={defaults} showBanner={false} />
           </Card>
 
           <aside className="space-y-5 self-start">
+            <OgBanner />
             {offer && (
               <div>
                 <OfferCard offer={offer} />

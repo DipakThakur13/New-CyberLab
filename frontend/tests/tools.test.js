@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { analyzeLink } from "../src/lib/linkcheck.js";
-import { assessPassword } from "../src/lib/password.js";
+import { SCAM_EXAMPLES, analyzeLink, whatsappExplanation } from "../src/lib/linkcheck.js";
+import { assessPassword, generatePassphrase, generatePassword } from "../src/lib/password.js";
 
 const titles = (result) => result.findings.map((f) => f.title).join(" | ");
 
@@ -18,6 +18,7 @@ describe("analyzeLink", () => {
     ["https://paytm.com@203.0.113.9/claim", "203.0.113.9", /hides its real destination/],
     ["https://rnicros0ft-login.com/", "rnicros0ft-login.com", /Microsoft/],
     ["https://www.xn--pple-43d.com/", "xn--pple-43d.com", /look-alike/],
+    ["https://аpple.com/login", "xn--pple-43d.com", /look-alike/],
     ["http://192.0.2.44/irctc", "192.0.2.44", /bare number/],
     ["https://courier-track.in/app/BlueDart.apk", "courier-track.in", /downloads a program/],
     ["https://amazon.in.gift-card-winner.top/", "gift-card-winner.top", /Amazon/],
@@ -29,7 +30,7 @@ describe("analyzeLink", () => {
   });
 
   it("does not mistake genuine sites for imitations", () => {
-    for (const link of ["https://www.onlinesbi.sbi/", "https://www.amazon.in/gp/css/order-history", "https://accounts.google.com/signin", "https://login.microsoftonline.com/", "https://www.irctc.co.in/nget/train-search", "https://wa.me/919876543210", "https://www.flipkart.com/", "https://frisbiclub.example.org/"]) {
+    for (const link of ["https://www.onlinesbi.sbi/", "https://www.amazon.in/gp/css/order-history", "https://accounts.google.com/signin", "https://login.microsoftonline.com/", "https://www.irctc.co.in/nget/train-search", "https://wa.me/919876543210", "https://www.flipkart.com/", "https://frisbiclub.example.org/", "https://example.in/search?q=हिन्दी"]) {
       const result = analyzeLink(link);
       expect(result.findings.filter((f) => f.level === "danger"), link).toEqual([]);
     }
@@ -72,8 +73,12 @@ describe("assessPassword", () => {
   });
 });
 
-import { EMPTY_NOTICE, buildNotice, noticeToText } from "../src/lib/notice.js";
+import { EMPTY_NOTICE, buildConsentSnippets, buildNotice, noticeToHtml, noticeToMarkdown, noticeToText } from "../src/lib/notice.js";
 import { deadlines, drafts } from "../src/lib/breach.js";
+import { combinedMeta, combinedTopFixes, dpdpMeta, securityMeta } from "../src/lib/reports.js";
+import { fixSnippetFor } from "../src/lib/fixes.js";
+import { buildSnapshot, diffSnapshots } from "../src/lib/baseline.js";
+import { VENDOR_CLAUSES, buildVendorAddendum } from "../src/lib/vendorClauses.js";
 import { analyzeNotice } from "../api/_lib/dpdp-site.js";
 
 describe("privacy notice builder", () => {
@@ -131,5 +136,124 @@ describe("breach response planner", () => {
     expect(blank.toBoardFirst).toContain("[Business name]");
     expect(blank.toPeople).toContain("[the kinds of personal data involved]");
     for (const text of Object.values(out)) expect(text).not.toMatch(/undefined|NaN/);
+  });
+});
+
+describe("report helpers", () => {
+  const security = {
+    grade: "D",
+    score: 48,
+    checks: [
+      { id: "spf", group: "email", status: "fail", title: "SPF record", fix: "Add SPF" },
+      { id: "hsts", group: "website", status: "warn", title: "HSTS header", fix: "Enable HSTS" },
+      { id: "https", group: "website", status: "pass", title: "HTTPS" },
+    ],
+  };
+  const dpdp = {
+    summary: { inPlace: 6, total: 12, level: "partial" },
+    groups: [
+      { id: "notice", title: "Privacy notice", checks: [{ id: "notice", status: "fail", title: "Privacy notice", fix: "Publish notice" }] },
+      { id: "safeguards", title: "Security safeguards", checks: [{ id: "hsts", status: "warn", title: "HSTS header", fix: "Enable HSTS" }] },
+    ],
+  };
+
+  it("summarises individual and combined reports with deduplicated top fixes", () => {
+    expect(securityMeta(security)).toEqual({ sourceTool: "security-check", toolScore: "Grade D · 48/100", topIssues: "SPF record, HSTS header" });
+    expect(dpdpMeta(dpdp)).toEqual({ sourceTool: "dpdp-website-check", toolScore: "6/12 signals (partial)", topIssues: "Privacy notice, HSTS header" });
+    expect(combinedTopFixes(security, dpdp).map((c) => c.id)).toEqual(["spf", "notice", "hsts"]);
+    expect(combinedMeta(security, dpdp)).toEqual({
+      sourceTool: "combined-check",
+      toolScore: "Security Grade D (48/100) · DPDP 6/12 (partial)",
+      topIssues: "SPF record, Privacy notice, HSTS header",
+    });
+    expect(combinedMeta(security, null)).toMatchObject({ sourceTool: "combined-check", toolScore: "Security Grade D (48/100)" });
+    expect(combinedMeta(null, null)).toBeNull();
+  });
+});
+
+describe("fixSnippetFor", () => {
+  it("returns provider-specific DNS and multi-host header snippets, and null for passes", () => {
+    expect(fixSnippetFor({ id: "spf", status: "pass" }, { domain: "a.in" })).toBeNull();
+    expect(fixSnippetFor({ id: "spf", status: "fail" }, { domain: "a.in", technical: { mxProvider: "google" } }).tabs[0].code).toContain("_spf.google.com");
+    expect(fixSnippetFor({ id: "dmarc", status: "fail" }, { domain: "a.in" }).tabs[0].code).toContain("rua=mailto:dmarc@a.in");
+    expect(fixSnippetFor({ id: "dmarc", status: "warn" }, { domain: "a.in", technical: { dmarc: "v=DMARC1; p=none; rua=mailto:d@a.in" } }).tabs[0].code).toContain("p=quarantine");
+    expect(fixSnippetFor({ id: "nosniff", status: "warn" }, { domain: "a.in" }).tabs.map((t) => t.label)).toEqual(["Vercel", "Nginx", "Apache", "Cloudflare"]);
+    expect(fixSnippetFor({ id: "security-txt", status: "info" }, { domain: "a.in" }).tabs[0].code).toContain("https://a.in/.well-known/security.txt");
+  });
+});
+
+describe("Tier 2 tool helpers", () => {
+  it("exports Markdown, escaped HTML, Hindi drafts and consent snippets", () => {
+    const notice = buildNotice({ ...EMPTY_NOTICE, business: "<Rao> Clinic", website: "raoclinic.in", email: "p@raoclinic.in" });
+    expect(noticeToMarkdown(notice)).toContain("# Privacy notice of <Rao> Clinic");
+    expect(noticeToHtml(notice)).toContain("&lt;Rao&gt; Clinic");
+    expect(noticeToHtml(notice)).not.toContain("<Rao>");
+    const hi = buildNotice({ ...EMPTY_NOTICE, business: "राव क्लिनिक", email: "p@raoclinic.in" }, { lang: "hi" });
+    expect(noticeToText(hi)).toContain("DPDP Act, 2023");
+    expect(noticeToText(hi)).toContain("राव क्लिनिक");
+    const snippets = buildConsentSnippets({ business: "<Rao> Clinic", website: "https://raoclinic.in/about" });
+    expect(snippets.formHtml).toContain("https://raoclinic.in/privacy");
+    expect(snippets.formHtml).toContain("&lt;Rao&gt; Clinic");
+    expect(snippets.whatsapp).toContain("Reply STOP");
+  });
+
+  it("adds CERT-In 6-hour clock, link anatomy/WhatsApp reply, and CSPRNG password generators", () => {
+    const aware = Date.parse("2027-06-01T04:30:00Z");
+    expect(deadlines(aware, aware + 7 * 3_600_000)).toMatchObject({ certInOverdue: true, overdue: false });
+    expect(deadlines(aware, aware + 2 * 3_600_000).certInHoursLeft).toBeCloseTo(4);
+    expect(SCAM_EXAMPLES).toHaveLength(3);
+    const res = analyzeLink(SCAM_EXAMPLES[0].url);
+    expect(res.anatomy).toMatchObject({ scheme: "https://", subdomain: "sbi.co.in", site: "secure-kyc-update.xyz" });
+    expect(whatsappExplanation(res)).toContain("secure-kyc-update.xyz");
+    const phrase = generatePassphrase({ words: 4 });
+    expect(phrase.split("-")).toHaveLength(4);
+    const pw = generatePassword({ length: 20 });
+    expect(pw).toHaveLength(20);
+    expect(assessPassword(pw).score).toBeGreaterThanOrEqual(3);
+  });
+});
+
+describe("Tier 3 tool helpers", () => {
+  it("diffs local baseline snapshots accurately and guards mismatched totals", () => {
+    const prev = buildSnapshot({
+      score: 48,
+      total: 100,
+      label: "Grade D",
+      checks: [
+        { id: "spf", title: "SPF record", status: "fail" },
+        { id: "hsts", title: "HSTS header", status: "warn" },
+        { id: "https", title: "HTTPS", status: "pass" },
+      ],
+    });
+    const curr = buildSnapshot({
+      score: 88,
+      total: 100,
+      label: "Grade B",
+      checks: [
+        { id: "spf", title: "SPF record", status: "pass" },
+        { id: "hsts", title: "HSTS header", status: "warn" },
+        { id: "https", title: "HTTPS", status: "pass" },
+        { id: "csp", title: "Content Security Policy", status: "warn" },
+      ],
+    });
+    expect(diffSnapshots(prev, curr)).toEqual({
+      scoreDelta: 40,
+      fixed: ["SPF record"],
+      stillOpen: ["HSTS header"],
+      newIssues: ["Content Security Policy"],
+    });
+    expect(diffSnapshots(prev, { ...curr, total: 200 }).scoreDelta).toBeNull();
+  });
+
+  it("generates vendor addendum clauses and confirmation email for missing items", () => {
+    const partial = buildVendorAddendum({ business: "Rao Clinic", vendor: "Acme Cloud", vendorType: "cloud", coveredIds: ["purpose", "safeguards"] });
+    expect(partial.missing).toHaveLength(VENDOR_CLAUSES.length - 2);
+    expect(partial.email).toContain("Acme Cloud");
+    expect(partial.email).toContain("Rao Clinic");
+    expect(partial.addendum).toContain("Notifies you of any breach quickly");
+    expect(partial.addendum).not.toContain("Acts only on your documented instructions");
+    const full = buildVendorAddendum({ business: "Rao Clinic", vendor: "Acme Cloud", coveredIds: VENDOR_CLAUSES.map((c) => c.id) });
+    expect(full.missing).toHaveLength(0);
+    expect(full.addendum).toContain("Acts only on your documented instructions");
   });
 });

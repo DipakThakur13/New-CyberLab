@@ -25,11 +25,13 @@ export const FOOTER = [
   {
     title: "Free tools",
     links: [
+      { label: "Combined security & DPDP check", to: "/tools/combined-check" },
       { label: "Website security check", to: "/tools/security-check" },
       { label: "DPDP website check", to: "/tools/dpdp-website-check" },
       { label: "DPDP readiness self-check", to: "/tools/dpdp-readiness" },
       { label: "Privacy notice builder", to: "/tools/privacy-notice" },
       { label: "Breach response planner", to: "/tools/breach-response" },
+      { label: "Vendor contract checklist", to: "/tools/vendor-clauses" },
       { label: "Suspicious link checker", to: "/tools/link-check" },
       { label: "Password strength", to: "/tools/password-strength" },
     ],

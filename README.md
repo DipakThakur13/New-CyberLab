@@ -14,15 +14,17 @@ Live at **https://cyberlab.boswas.co.in**
 
 - **Company pages**: services, pricing and offers, DPDP Act guide, partner programme, Boswas Guard waitlist, about, contact, legal. Service names, contact details and the founder's credentials match the [Boswas Group website](https://www.boswas.co.in).
 - **Cyber news** (`/news`): live cybercrime and security headlines merged from public RSS feeds of Indian and international publishers, sorted into topics.
-- **Seven free tools** (`/tools`), none of which needs a sign-up:
+- **Nine free tools** (`/tools`), none of which needs a sign-up:
 
   | Tool | Address | Where it runs |
   | --- | --- | --- |
+  | Combined security & DPDP check: runs both server checks together with one scorecard, top priority fixes, share link and printable PDF | `/tools/combined-check` | Our server (`api/check.js` + `api/dpdp-scan.js`) |
   | Website security check: HTTPS, certificate, TLS version, security headers, SPF, DKIM, DMARC, MTA-STS, CAA, security.txt, graded A to F | `/tools/security-check` | Our server (`api/check.js`) |
   | DPDP website check: reads the home page and privacy notice and reports which things the DPDP Act expects are there (notice contents, consent prompt, trackers, forms) | `/tools/dpdp-website-check` | Our server (`api/dpdp-scan.js`) |
   | DPDP readiness self-check: 13 questions and a score | `/tools/dpdp-readiness` | Visitor's browser |
   | Privacy notice builder: a plain-language draft from a few answers | `/tools/privacy-notice` | Visitor's browser |
-  | Breach response planner: the 72-hour deadline, a step-by-step plan and draft notices | `/tools/breach-response` | Visitor's browser |
+  | Breach response planner: the 72-hour deadline, CERT-In 6-hour clock, interactive checklist, PDF pack and draft notices | `/tools/breach-response` | Visitor's browser |
+  | Vendor contract checklist: DPDP Section 8(2) & Rule 6 clause review, vendor confirmation email and starter addendum | `/tools/vendor-clauses` | Visitor's browser |
   | Suspicious link checker: where a link really goes and the signs of a scam | `/tools/link-check` | Visitor's browser |
   | Password strength: estimated time to guess, and what gives it away | `/tools/password-strength` | Visitor's browser |
 

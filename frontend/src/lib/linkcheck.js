@@ -68,6 +68,25 @@ function brandFor(hostname, site) {
   return null;
 }
 
+export const SCAM_EXAMPLES = [
+  { label: "Fake SBI KYC link", url: "https://sbi.co.in.secure-kyc-update.xyz/login" },
+  { label: "Fake courier .apk", url: "https://courier-track.in/app/BlueDart.apk" },
+  { label: "Fake e-challan", url: "http://parivahan-echallan-pay.click/verify?bill=901" },
+];
+
+export function whatsappExplanation(result) {
+  if (!result) return "";
+  const heading =
+    result.verdict === "danger"
+      ? "⚠️ Be careful — do NOT open this link."
+      : result.verdict === "caution"
+        ? "⚠️ Treat this link with caution."
+        : "ℹ️ No obvious trick found in the address, but verify before clicking.";
+  const where = result.site ? `Real website: ${result.site}` : "";
+  const reasons = result.findings.filter((f) => f.level !== "ok").slice(0, 2).map((f) => `• ${f.title}`);
+  return [heading, where, ...reasons, "Always open the official app or type the website yourself."].filter(Boolean).join("\n");
+}
+
 const finding = (level, title, text) => ({ level, title, text });
 
 /**
@@ -106,7 +125,8 @@ export function analyzeLink(input) {
   if (isIp) {
     findings.push(finding("danger", "It points to a bare number, not a named website", "Real businesses use a name. A numeric address usually means a throwaway server."));
   }
-  if (/[\u0080-\uffff]/.test(input) || hostname.split(".").some((label) => label.startsWith("xn--"))) {
+  const rawHost = raw.replace(/^[a-z][a-z0-9+.-]*:\/\//i, "").split(/[/?#]/)[0].split("@").pop();
+  if (/[\u0080-\uffff]/.test(rawHost) || hostname.split(".").some((label) => label.startsWith("xn--"))) {
     findings.push(finding("danger", "The name uses look-alike characters", "The address contains letters from another alphabet that can look identical to English ones (for example a Cyrillic “а”). Treat it as fake unless you expected a non-English address."));
   }
 
@@ -160,5 +180,8 @@ export function analyzeLink(input) {
   const dangers = findings.filter((f) => f.level === "danger").length;
   const warns = findings.filter((f) => f.level === "warn").length;
   const verdict = dangers ? "danger" : warns ? "caution" : "clear";
-  return { url: url.toString(), hostname, site, verdict, findings, https: url.protocol === "https:" };
+  const subdomain = extra.length ? extra.join(".") : "";
+  const path = (url.pathname === "/" ? "" : url.pathname) + url.search;
+  const anatomy = { scheme: `${url.protocol}//`, subdomain, site, path: path.slice(0, 120) };
+  return { url: url.toString(), hostname, site, verdict, findings, https: url.protocol === "https:", anatomy };
 }

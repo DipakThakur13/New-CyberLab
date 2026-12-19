@@ -28,6 +28,9 @@ export default async function handler(req, res) {
   try {
     const report = await runChecks(domain);
     if (!report.found) {
+      if (report.reason === "dns_unavailable") {
+        return sendJson(res, 502, { ok: false, error: "dns_unavailable", message: `We could not look up DNS records for ${domain} just now. Please try again in a moment.` });
+      }
       return sendJson(res, 404, { ok: false, error: "domain_not_found", message: `We could not find ${domain}. Check the spelling.` });
     }
     return sendJson(res, 200, { ok: true, ...report }, { "cache-control": "public, max-age=120, s-maxage=600" });

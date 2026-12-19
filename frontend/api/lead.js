@@ -13,7 +13,7 @@ import { allowMethods, clientIp, createRateLimiter, isSameOrigin, readJson, send
 const limiter = createRateLimiter({ windowMs: 60 * 60 * 1000, max: 8 });
 
 const KIND_LABELS = {
-  "free-check": "Free security check",
+  "free-check": "Website fix & review",
   audit: "Security audit",
   dpdp: "DPDP readiness",
   "guard-waitlist": "Boswas Guard waitlist",
@@ -49,6 +49,8 @@ async function notify(lead, ref) {
     `${lead.name}${lead.company ? `, ${lead.company}` : ""}`,
     `${lead.email}${lead.phone ? ` · ${lead.phone}` : ""}`,
     lead.website && `Website: ${lead.website}`,
+    lead.sourceTool && `Tool: ${lead.sourceTool}${lead.toolScore ? ` (${lead.toolScore})` : ""}`,
+    lead.topIssues && `Top issues: ${lead.topIssues}`,
     lead.offer && `Offer: ${lead.offer}`,
   ]
     .filter(Boolean)

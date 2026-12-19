@@ -1,7 +1,7 @@
 import http from "node:http";
 import zlib from "node:zlib";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { analyzeForms, analyzeNotice, buildReport, detectThirdParties, findPolicyLink, hasConsentPrompt, links, mainText, runDpdpScan, visibleText } from "../api/_lib/dpdp-site.js";
+import { analyzeForms, analyzeNotice, buildReport, detectThirdParties, extractContactEmail, extractCookieNames, findPolicyLink, hasConsentModeDefault, hasConsentPrompt, links, mainText, runDpdpScan, visibleText } from "../api/_lib/dpdp-site.js";
 import { fetchPage } from "../api/_lib/probe.js";
 import { registrableDomain, sameSite } from "../api/_lib/registrable.js";
 import handler from "../api/dpdp-scan.js";
@@ -155,6 +155,27 @@ describe("buildReport", () => {
     // problems come first inside each group
     const statuses = report.groups[1].checks.map((c) => c.status);
     expect(statuses.indexOf("fail")).toBeLessThan(statuses.indexOf("pass"));
+  });
+
+  it("flags pre-consent tracking cookies by name only and checks Consent Mode and contact email", () => {
+    expect(extractCookieNames({ "set-cookie": ["_ga=GA1.2.secret; Path=/", "sid=abc123; HttpOnly"] })).toEqual([
+      { name: "_ga", tracking: true },
+      { name: "sid", tracking: false },
+    ]);
+    expect(hasConsentModeDefault("<script>gtag('consent','default',{ad_storage:'denied'})</script>")).toBe(true);
+    expect(hasConsentModeDefault("<script>gtag('config','G-123')</script>")).toBe(false);
+    expect(extractContactEmail("General: hello@a.in. Privacy desk: privacy@a.in.")).toBe("privacy@a.in");
+    const withCookie = buildReport({
+      domain: "x.example.in",
+      home: { ...home, headers: { ...home.headers, "set-cookie": ["_fbp=secretval; Path=/"] } },
+      policy: { ok: true, status: 200, body: GOOD_NOTICE },
+      policyUrl: "https://x.example.in/privacy",
+      policyLinked: true,
+      now: NOW,
+    });
+    expect(byId(withCookie)["preconsent-cookies"]).toBe("fail");
+    expect(withCookie.cookies).toEqual([{ name: "_fbp", tracking: true }]);
+    expect(withCookie.notice.contactEmail).toBe("privacy@raoclinic.example.in");
   });
 
   it("says so plainly when there is no notice", () => {

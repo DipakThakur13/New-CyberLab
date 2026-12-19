@@ -3,9 +3,24 @@ import { ArrowRight, ArrowLeft, Lock } from "lucide-react";
 import { TOOLS } from "../content/tools.js";
 import { Badge, Card, Container, Section, Stage } from "./ui/Layout.jsx";
 
+const NEXT_TOOLS = {
+  "combined-check": ["dpdp-readiness", "privacy-notice", "vendor-clauses"],
+  "security-check": ["combined-check", "dpdp-website-check", "dpdp-readiness"],
+  "dpdp-website-check": ["combined-check", "privacy-notice", "vendor-clauses"],
+  "dpdp-readiness": ["privacy-notice", "breach-response", "vendor-clauses"],
+  "privacy-notice": ["vendor-clauses", "dpdp-website-check", "breach-response"],
+  "breach-response": ["vendor-clauses", "dpdp-readiness", "security-check"],
+  "vendor-clauses": ["dpdp-readiness", "privacy-notice", "combined-check"],
+  "link-check": ["security-check", "password-strength", "breach-response"],
+  "password-strength": ["security-check", "link-check", "dpdp-readiness"],
+};
+
 /** The frame shared by every free tool: a lit stage with the tool's control in it, then results, then other tools. */
 export function ToolShell({ tool, title, lead, control, note, children }) {
-  const others = TOOLS.filter((item) => item.id !== tool.id).slice(0, 3);
+  const nextIds = NEXT_TOOLS[tool.id];
+  const others = nextIds
+    ? nextIds.map((id) => TOOLS.find((item) => item.id === id)).filter(Boolean)
+    : TOOLS.filter((item) => item.id !== tool.id).slice(0, 3);
   return (
     <>
       <Stage as="header">
@@ -32,7 +47,7 @@ export function ToolShell({ tool, title, lead, control, note, children }) {
 
       {children}
 
-      <Section tone="muted" className="!py-16">
+      <Section tone="muted" className="!py-16 print:hidden">
         <Container>
           <h2 className="text-2xl font-semibold sm:text-3xl">More free tools</h2>
           <div className="mt-8 grid gap-5 md:grid-cols-3">

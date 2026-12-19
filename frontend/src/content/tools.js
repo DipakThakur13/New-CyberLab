@@ -1,7 +1,17 @@
 // The free tools, in the order they are shown.
-import { BellRing, ClipboardCheck, FileText, KeyRound, Link2, ScanSearch, ShieldCheck } from "lucide-react";
+import { BellRing, ClipboardCheck, FileCheck2, FileText, KeyRound, Layers, Link2, ScanSearch, ShieldCheck } from "lucide-react";
 
 export const TOOLS = [
+  {
+    id: "combined-check",
+    to: "/tools/combined-check",
+    icon: Layers,
+    name: "Combined security & DPDP check",
+    kind: "Security & DPDP",
+    time: "20 seconds",
+    blurb: "Runs both our website security check and DPDP website check together: one scorecard, top priority fixes, share link and printable PDF.",
+    runs: "On our server",
+  },
   {
     id: "security-check",
     to: "/tools/security-check",
@@ -50,6 +60,16 @@ export const TOOLS = [
     kind: "DPDP",
     time: "5 minutes",
     blurb: "Enter when you found out. Get your 72-hour deadline, a step-by-step plan and draft notices for the Board and affected people.",
+    runs: "In your browser",
+  },
+  {
+    id: "vendor-clauses",
+    to: "/tools/vendor-clauses",
+    icon: FileCheck2,
+    name: "Vendor contract checklist",
+    kind: "DPDP",
+    time: "4 minutes",
+    blurb: "Check vendor agreements against DPDP Section 8(2) and Rule 6 duties, and copy starter addendum clauses plus a confirmation email.",
     runs: "In your browser",
   },
   {

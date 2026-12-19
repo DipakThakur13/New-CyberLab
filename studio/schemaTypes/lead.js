@@ -7,7 +7,7 @@
 // the Studio gets a plain ID and would be publicly readable.
 
 const KINDS = [
-  {title: 'Free security check', value: 'free-check'},
+  {title: 'Website fix & review', value: 'free-check'},
   {title: 'Security audit', value: 'audit'},
   {title: 'DPDP readiness', value: 'dpdp'},
   {title: 'Boswas Guard waitlist', value: 'guard-waitlist'},
@@ -50,6 +50,9 @@ export default {
     {name: 'teamSize', type: 'string', title: 'Team size', readOnly},
     {name: 'sector', type: 'string', title: 'Kind of firm', readOnly},
     {name: 'offer', type: 'string', title: 'Offer code', readOnly},
+    {name: 'sourceTool', type: 'string', title: 'Source tool', readOnly},
+    {name: 'toolScore', type: 'string', title: 'Tool score / grade', readOnly},
+    {name: 'topIssues', type: 'text', title: 'Top issues found', rows: 3, readOnly},
     {name: 'message', type: 'text', title: 'Message', readOnly},
     {name: 'page', type: 'string', title: 'Sent from page', readOnly},
     {name: 'receivedAt', type: 'datetime', title: 'Received', readOnly},

@@ -27,12 +27,14 @@ export const BREACH_DATA = [
 
 const HOUR = 3_600_000;
 
-/** @param awareAt ms timestamp; @returns {{boardDeadline:number, hoursLeft:number|null, overdue:boolean}} */
+/** @param awareAt ms timestamp; @returns {{boardDeadline:number, hoursLeft:number|null, overdue:boolean, certInDeadline:number, certInHoursLeft:number|null, certInOverdue:boolean}} */
 export function deadlines(awareAt, now) {
   const boardDeadline = awareAt + 72 * HOUR;
-  if (!now) return { boardDeadline, hoursLeft: null, overdue: false };
+  const certInDeadline = awareAt + 6 * HOUR;
+  if (!now) return { boardDeadline, hoursLeft: null, overdue: false, certInDeadline, certInHoursLeft: null, certInOverdue: false };
   const hoursLeft = (boardDeadline - now) / HOUR;
-  return { boardDeadline, hoursLeft, overdue: hoursLeft < 0 };
+  const certInHoursLeft = (certInDeadline - now) / HOUR;
+  return { boardDeadline, hoursLeft, overdue: hoursLeft < 0, certInDeadline, certInHoursLeft, certInOverdue: certInHoursLeft < 0 };
 }
 
 export const PLAN = [

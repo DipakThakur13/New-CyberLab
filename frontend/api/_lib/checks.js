@@ -40,6 +40,16 @@ const header = (headers, name) => {
 
 // ---- Email ------------------------------------------------------------------
 
+export function countSpfLookups(record) {
+  const tokens = String(record || "").trim().split(/\s+/).slice(1);
+  let count = 0;
+  for (const raw of tokens) {
+    const token = raw.replace(/^[+\-~?]/, "").toLowerCase();
+    if (/^(include:|exists:|redirect=|ptr(:|$)|mx([:/]|$)|a([:/]|$))/.test(token)) count += 1;
+  }
+  return count;
+}
+
 export function evaluateSpf(txtRecords) {
   const why = "SPF tells other mail servers which machines may send email for your domain. Without it, fraudsters can send convincing mail that appears to come from you.";
   if (txtRecords === null) return check("spf", "email", "info", "SPF record", "We could not read your DNS records just now.", why);
@@ -51,8 +61,18 @@ export function evaluateSpf(txtRecords) {
     return check("spf", "email", "fail", "SPF record", `Found ${spf.length} SPF records. Mail servers treat that as an error and ignore all of them.`, why, "Merge them into a single SPF record.");
   }
   const record = spf[0].toLowerCase();
+  const lookups = countSpfLookups(spf[0]);
+  if (/(^|\s)[+\-~?]?ptr([:/\s]|$)/.test(record)) {
+    return check("spf", "email", "warn", "SPF record", "Your SPF record uses the deprecated “ptr” mechanism, which is slow and unreliable.", why, "Replace “ptr” with explicit “include:”, “a” or “ip4:” mechanisms.");
+  }
+  if (lookups > 10) {
+    return check("spf", "email", "fail", "SPF record", `Your SPF record needs ${lookups} DNS lookups, exceeding the RFC 7208 limit of 10. Receivers may treat SPF as broken.`, why, "Flatten unused “include:” mechanisms or use a subdomain for marketing mail so lookups stay at 10 or fewer.");
+  }
   if (/(^|\s)\+?all(\s|$)/.test(record)) {
     return check("spf", "email", "fail", "SPF record", "Your SPF record ends in “+all”, which allows anyone on the internet to send as you.", why, "Change “+all” to “-all”.");
+  }
+  if (lookups >= 9) {
+    return check("spf", "email", "warn", "SPF record", `SPF is valid but uses ${lookups} of 10 allowed DNS lookups. Adding one more mail tool could break it.`, why, "Remove unused “include:” entries before adding another mail sender.");
   }
   if (/(^|\s)-all(\s|$)/.test(record)) return check("spf", "email", "pass", "SPF record", "SPF is set and rejects senders you have not listed.", why);
   if (/(^|\s)~all(\s|$)/.test(record)) {
@@ -67,18 +87,40 @@ export function evaluateDmarc(txtRecords) {
   if (txtRecords === null) return check("dmarc", "email", "info", "DMARC policy", "We could not read your DNS records just now.", why);
   const dmarc = txtRecords.filter((r) => /^v=dmarc1(\s*;|\s|$)/i.test(r.trim()));
   if (dmarc.length === 0) {
-    return check("dmarc", "email", "fail", "DMARC policy", "No DMARC record found. Faked emails from your domain are likely to be delivered.", why, "Publish a DMARC record at _dmarc.yourdomain, start with p=none to collect reports, then move to quarantine or reject.");
+    return check("dmarc", "email", "fail", "DMARC policy", "No DMARC record found. Faked emails from your domain are likely to be delivered.", why, "Publish a DMARC record at _dmarc.yourdomain, start with p=none and a rua= reporting address, then move to quarantine or reject.");
   }
   const record = dmarc[0].toLowerCase();
   const policy = record.match(/(?:^|;)\s*p\s*=\s*(none|quarantine|reject)/)?.[1];
   const pct = Number(record.match(/(?:^|;)\s*pct\s*=\s*(\d{1,3})/)?.[1] ?? 100);
+  const rua = dmarc[0].match(/(?:^|;)\s*rua\s*=\s*([^;]+)/i)?.[1]?.trim() || "";
   if (policy === "none" || !policy) {
-    return check("dmarc", "email", "warn", "DMARC policy", "DMARC is in monitoring mode (p=none). You get reports, but faked emails are still delivered.", why, "Once your genuine mail passes, move to p=quarantine and then p=reject.");
+    return check(
+      "dmarc",
+      "email",
+      "warn",
+      "DMARC policy",
+      rua
+        ? `DMARC is in monitoring mode (p=none) and reports to ${rua}. Faked emails are still delivered.`
+        : "DMARC is in monitoring mode (p=none) with no reporting address (rua=), so you receive no reports and faked emails are still delivered.",
+      why,
+      rua
+        ? "Once your genuine mail passes, move to p=quarantine and then p=reject."
+        : "Add rua=mailto:dmarc@yourdomain so you receive reports, then move to p=quarantine and p=reject.",
+    );
   }
   if (pct < 100) {
     return check("dmarc", "email", "warn", "DMARC policy", `DMARC is set to “${policy}” but only for ${pct}% of mail.`, why, "Raise pct to 100 once reports look clean.");
   }
-  return check("dmarc", "email", "pass", "DMARC policy", `DMARC is enforced (p=${policy}). Faked emails from your domain are blocked or sent to spam.`, why);
+  return check(
+    "dmarc",
+    "email",
+    "pass",
+    "DMARC policy",
+    rua
+      ? `DMARC is enforced (p=${policy}) with reporting enabled.`
+      : `DMARC is enforced (p=${policy}). Adding a rua= address is optional, and lets you monitor spoofing attempts.`,
+    why,
+  );
 }
 
 /** `found` is the selector that answered, "" if none of the common ones did, null if DNS failed. */
@@ -163,6 +205,8 @@ export function evaluateSite(https, plain, now) {
   if (plain) {
     if (plain.ok && plain.status >= 300 && plain.status < 400 && /^https:\/\//i.test(plain.location || "")) {
       out.push(check("http-redirect", "website", "pass", "HTTP to HTTPS redirect", "The http:// address forwards visitors to the secure site.", whyRedirect));
+    } else if (plain.ok && plain.status >= 300 && plain.status < 400) {
+      out.push(check("http-redirect", "website", "fail", "HTTP to HTTPS redirect", `The http:// address redirects to ${plain.location || "a non-HTTPS address"} instead of directly to HTTPS.`, whyRedirect, "Change the redirect target to a permanent (301) redirect straight to https://."));
     } else if (plain.ok && plain.status < 400) {
       out.push(check("http-redirect", "website", "fail", "HTTP to HTTPS redirect", "Your site also answers on plain http:// without forwarding to HTTPS.", whyRedirect, "Add a permanent (301) redirect from http:// to https://."));
     } else if (!plain.ok && !plain.blocked) {
@@ -176,6 +220,7 @@ export function evaluateSite(https, plain, now) {
   const maxAge = Number(hsts.match(/max-age\s*=\s*"?(\d+)/i)?.[1] ?? 0);
   if (!hsts) out.push(check("hsts", "website", "warn", "HSTS header", "The Strict-Transport-Security header is missing.", whyHsts, "Send “Strict-Transport-Security: max-age=31536000; includeSubDomains”."));
   else if (maxAge < 15_552_000) out.push(check("hsts", "website", "warn", "HSTS header", "HSTS is on, but only for a short period.", whyHsts, "Raise max-age to at least 6 months (15552000)."));
+  else if (!/includeSubDomains/i.test(hsts)) out.push(check("hsts", "website", "pass", "HSTS header", "HSTS is on. Adding includeSubDomains protects subdomains too.", whyHsts));
   else out.push(check("hsts", "website", "pass", "HSTS header", "HSTS is on. Browsers will always use the secure connection.", whyHsts));
 
   const csp = header(h, "content-security-policy");
@@ -198,6 +243,32 @@ export function evaluateSite(https, plain, now) {
     nosniff
       ? check("nosniff", "website", "pass", "Content-type sniffing", "Browsers are told not to guess file types.", "Stops a browser from treating an uploaded file as a script.")
       : check("nosniff", "website", "warn", "Content-type sniffing", "The X-Content-Type-Options header is missing.", "Stops a browser from treating an uploaded file as a script.", "Send “X-Content-Type-Options: nosniff”."),
+  );
+
+  const refPolicy = header(h, "referrer-policy").trim();
+  const whyRef = "Referrer-Policy limits how much of the current page address is shared with other sites when a visitor clicks a link.";
+  if (/unsafe-url/i.test(refPolicy)) {
+    out.push(check("referrer-policy", "website", "warn", "Referrer policy", "Referrer-Policy is set to “unsafe-url”, which leaks full page URLs (including query strings) to other sites.", whyRef, "Send “Referrer-Policy: strict-origin-when-cross-origin”."));
+  } else if (refPolicy) {
+    out.push(check("referrer-policy", "website", "pass", "Referrer policy", `Referrer-Policy is set (${refPolicy.slice(0, 60)}).`, whyRef));
+  } else {
+    out.push(check("referrer-policy", "website", "info", "Referrer policy", "No Referrer-Policy header. Browsers use their own default.", whyRef, "Send “Referrer-Policy: strict-origin-when-cross-origin”."));
+  }
+
+  const permPolicy = header(h, "permissions-policy").trim();
+  const whyPerm = "Permissions-Policy blocks browser features your site does not need, such as the camera, microphone or location.";
+  out.push(
+    permPolicy
+      ? check("permissions-policy", "website", "pass", "Permissions policy", "A Permissions-Policy header restricts unused browser features.", whyPerm)
+      : check("permissions-policy", "website", "info", "Permissions policy", "No Permissions-Policy header. Restricting camera, microphone and location is a good hardening step.", whyPerm, "Send “Permissions-Policy: camera=(), microphone=(), geolocation=()”."),
+  );
+
+  const coop = header(h, "cross-origin-opener-policy").trim();
+  const whyCoop = "Cross-Origin-Opener-Policy isolates your tab from other sites that open it, reducing cross-window attacks.";
+  out.push(
+    /^same-origin/i.test(coop)
+      ? check("coop", "website", "pass", "Cross-Origin-Opener-Policy", `Cross-Origin-Opener-Policy is set (${coop.slice(0, 40)}).`, whyCoop)
+      : check("coop", "website", "info", "Cross-Origin-Opener-Policy", "No Cross-Origin-Opener-Policy header. Optional hardening for modern web apps.", whyCoop, "Send “Cross-Origin-Opener-Policy: same-origin”."),
   );
 
   const disclosed = [header(h, "server"), header(h, "x-powered-by"), header(h, "x-aspnet-version")].filter((v) => /\d+\.\d+/.test(v));
@@ -239,24 +310,29 @@ export async function runChecks(domain, { dns = createDns(), probe = probeSite, 
     dns.txt(`_mta-sts.${domain}`), dns.caa(domain),
     Promise.all(DKIM_SELECTORS.map((selector) => dns.txt(`${selector}._domainkey.${domain}`))),
   ]);
-  const dkimIndex = dkimAnswers.findIndex((records) => records?.some((r) => /v=DKIM1|k=rsa|p=[A-Za-z0-9+/]{20,}/i.test(r)));
+  const dkimIndex = dkimAnswers.findIndex((records) =>
+    records?.some((r) => !/(?:^|;)\s*p\s*=\s*(?:;|$)/i.test(r) && /v=DKIM1|k=rsa|p=[A-Za-z0-9+/]{20,}/i.test(r)),
+  );
   const dkimFound = dkimIndex >= 0 ? DKIM_SELECTORS[dkimIndex] : dkimAnswers.every((r) => r === null) ? null : "";
   const hasMail = (mx || []).some((m) => m.exchange && m.exchange !== ".");
 
   const hasAddress = (a?.length || 0) + (aaaa?.length || 0) > 0;
   const hasWww = (wwwA?.length || 0) > 0;
   const dnsDown = a === null && mx === null && txt === null;
-  if (!hasAddress && !hasWww && !(mx?.length > 0) && !(txt?.length > 0) && !dnsDown) return { found: false };
+  if (dnsDown && !hasWww && !hasAddress) return { found: false, reason: "dns_unavailable" };
+  if (!hasAddress && !hasWww && !(mx?.length > 0) && !(txt?.length > 0)) return { found: false };
 
   const checks = [evaluateMx(mx), evaluateSpf(txt), evaluateDmarc(dmarcTxt), evaluateDkim(dkimFound), evaluateMtaSts(stsTxt, hasMail)].filter(Boolean);
 
   const siteHost = hasAddress ? domain : hasWww ? `www.${domain}` : null;
+  let httpsRes = null;
   if (siteHost) {
     const [https, plain, securityTxt] = await Promise.all([
       probe(siteHost, { scheme: "https" }),
       probe(siteHost, { scheme: "http", timeoutMs: 4000 }),
       fetch(`https://${siteHost}/.well-known/security.txt`, { maxBytes: 20_000, timeoutMs: 4000, maxRedirects: 1 }),
     ]);
+    httpsRes = https;
     checks.push(...evaluateSite(https, plain, now));
     if (https.ok) checks.push(...[evaluateSecurityTxt(securityTxt), evaluateCaa(caa)].filter(Boolean));
   } else {
@@ -269,5 +345,36 @@ export async function runChecks(domain, { dns = createDns(), probe = probeSite, 
   const counts = { pass: 0, warn: 0, fail: 0, info: 0 };
   for (const c of checks) counts[c.status] += 1;
 
-  return { found: true, domain, checkedAt: new Date(now).toISOString(), ...score(checks), counts, checks };
+  const realMx = (mx || []).filter((m) => m.exchange && m.exchange !== ".").sort((a, b) => a.priority - b.priority);
+  const topMx = realMx[0]?.exchange?.toLowerCase() || "";
+  const mxProvider = /google|googlemail/.test(topMx) ? "google" : /outlook|protection\.outlook/.test(topMx) ? "microsoft" : /zoho/.test(topMx) ? "zoho" : topMx ? "other" : "";
+  const spfRecord = (txt || []).find((r) => /^v=spf1(\s|$)/i.test(r.trim())) || "";
+  const dmarcRecord = (dmarcTxt || []).find((r) => /^v=dmarc1(\s*;|\s|$)/i.test(r.trim())) || "";
+  const hh = httpsRes?.headers || {};
+  const clip = (val, max = 120) => String(val || "").slice(0, max);
+
+  const technical = {
+    mx: realMx.slice(0, 5).map((m) => ({ host: m.exchange, priority: m.priority })),
+    mxProvider,
+    spf: clip(spfRecord, 240),
+    spfLookups: spfRecord ? countSpfLookups(spfRecord) : 0,
+    dmarc: clip(dmarcRecord, 240),
+    dkimSelector: dkimFound || "",
+    caa: (caa || []).slice(0, 5).map((r) => clip(r.issue || r.issuewild || r.iodef || "", 80)).filter(Boolean),
+    tls: httpsRes?.cert?.protocol || "",
+    certIssuer: clip(httpsRes?.cert?.issuer || "", 80),
+    certValidTo: httpsRes?.cert?.validTo || "",
+    headers: {
+      "strict-transport-security": clip(header(hh, "strict-transport-security"), 120),
+      "content-security-policy": clip(header(hh, "content-security-policy"), 200),
+      "x-frame-options": clip(header(hh, "x-frame-options"), 60),
+      "x-content-type-options": clip(header(hh, "x-content-type-options"), 40),
+      "referrer-policy": clip(header(hh, "referrer-policy"), 60),
+      "permissions-policy": clip(header(hh, "permissions-policy"), 120),
+      "cross-origin-opener-policy": clip(header(hh, "cross-origin-opener-policy"), 60),
+      server: clip(header(hh, "server"), 80),
+    },
+  };
+
+  return { found: true, domain, checkedAt: new Date(now).toISOString(), ...score(checks), counts, checks, technical };
 }

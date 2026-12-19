@@ -60,7 +60,7 @@ export const QUESTIONS = [
   {
     id: "tested", area: "Security safeguards", weight: 2,
     q: "Has someone independent tested your website and network security in the last 12 months?",
-    fix: "Book a security audit. Start with our free outside check.",
+    fix: "Book a security audit. Start with our free online check.",
     service: "security-audit",
   },
   {

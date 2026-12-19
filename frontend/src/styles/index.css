@@ -84,6 +84,14 @@
   0%, 100% { transform: translate3d(0, 0, 0) scale(1); }
   50% { transform: translate3d(3%, -4%, 0) scale(1.08); }
 }
+@keyframes modal-fade {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+@keyframes modal-in {
+  from { opacity: 0; transform: translateY(16px) scale(0.97); }
+  to { opacity: 1; transform: none; }
+}
 
 :root {
   --neon: conic-gradient(from var(--neon-angle), var(--color-neon-cyan), var(--color-neon-blue), var(--color-neon-violet), var(--color-neon-pink), #ffb86b, var(--color-neon-cyan));
@@ -282,4 +290,207 @@ select.field {
   background-repeat: no-repeat;
   background-position: right 0.9rem center;
   background-size: 1.1rem;
+}
+
+/* ---- Print: formal Boswas Group / CyberLab letterhead PDF layout. ---- */
+@media print {
+  @page {
+    size: A4;
+    margin: 16mm 13mm 16mm 13mm;
+    @top-left {
+      content: "CYBERLAB · BOSWAS GROUP";
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      font-size: 7pt;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      color: #64748b;
+      border-bottom: 0.5pt solid #cbd5e1;
+      padding-bottom: 2.5mm;
+      margin-bottom: 4mm;
+      vertical-align: bottom;
+    }
+    @top-right {
+      content: "External Assessment Report · Passive & Non-Intrusive";
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      font-size: 7pt;
+      color: #64748b;
+      border-bottom: 0.5pt solid #cbd5e1;
+      padding-bottom: 2.5mm;
+      margin-bottom: 4mm;
+      vertical-align: bottom;
+    }
+    @bottom-left {
+      content: "cyberlab.boswas.co.in  ·  contact@boswas.co.in  ·  +91 94722 03795";
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      font-size: 7pt;
+      color: #64748b;
+      border-top: 0.5pt solid #cbd5e1;
+      padding-top: 2.5mm;
+      margin-top: 4mm;
+      vertical-align: top;
+    }
+    @bottom-right {
+      content: "Page " counter(page) " of " counter(pages);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      font-size: 7pt;
+      font-weight: 600;
+      color: #334155;
+      border-top: 0.5pt solid #cbd5e1;
+      padding-top: 2.5mm;
+      margin-top: 4mm;
+      vertical-align: top;
+    }
+  }
+  @page :first {
+    margin-top: 9mm;
+    @top-left { content: none; border: 0; }
+    @top-right { content: none; border: 0; }
+  }
+  html,
+  body,
+  .dark,
+  .dark body {
+    background: #ffffff !important;
+    color: #1e293b !important;
+    font-size: 9pt !important;
+    line-height: 1.42 !important;
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+  header,
+  footer,
+  .aurora,
+  .bg-grid,
+  .neon::after,
+  .neon-hover::after,
+  [data-reveal]::before {
+    display: none !important;
+  }
+  main {
+    outline: none !important;
+  }
+  [data-print-report] {
+    padding: 0 !important;
+    margin: 0 !important;
+    max-width: none !important;
+    font-size: 8.8pt !important;
+    line-height: 1.4 !important;
+    color: #1e293b !important;
+  }
+  [data-print-report] > * + * {
+    margin-top: 10pt !important;
+  }
+  /* Neutralise dark-mode muted text colours so every line prints dark and legible. */
+  [data-print-report] :is(p, li, span, div, dd, dt, summary, a) {
+    color: #334155 !important;
+  }
+  [data-print-report] :is(h1, h2, h3, h4, strong, [data-print-title]),
+  [data-print-report] [data-print-logo],
+  [data-print-report] [data-print-logo] * {
+    color: #0f172a !important;
+  }
+  [data-print-report] [data-print-muted] {
+    color: #475569 !important;
+  }
+  [data-print-report] [data-print-accent] {
+    color: #1a45c4 !important;
+  }
+  [data-print-report] [data-print-white] {
+    color: #ffffff !important;
+  }
+  [data-print-report] [data-print-status="fail"] {
+    color: #be123c !important;
+  }
+  [data-print-report] [data-print-status="warn"] {
+    color: #b45309 !important;
+  }
+  [data-print-report] [data-print-status="pass"] {
+    color: #047857 !important;
+  }
+  [data-print-report] [data-print-status="info"] {
+    color: #475569 !important;
+  }
+  [data-print-report] [data-print-pill] {
+    font-size: 6.5pt !important;
+    font-weight: 700 !important;
+    letter-spacing: 0.05em !important;
+    text-transform: uppercase !important;
+    padding: 1.5pt 5pt !important;
+    border-radius: 3pt !important;
+    white-space: nowrap !important;
+  }
+  [data-print-report] [data-print-pill="fail"] {
+    background: #ffe4e6 !important;
+    color: #9f1239 !important;
+    border: 0.5pt solid #fda4af !important;
+  }
+  [data-print-report] [data-print-pill="warn"] {
+    background: #fef3c7 !important;
+    color: #92400e !important;
+    border: 0.5pt solid #fcd34d !important;
+  }
+  [data-print-report] [data-print-pill="pass"] {
+    background: #d1fae5 !important;
+    color: #065f46 !important;
+    border: 0.5pt solid #6ee7b7 !important;
+  }
+  [data-print-report] [data-print-pill="info"] {
+    background: #f1f5f9 !important;
+    color: #334155 !important;
+    border: 0.5pt solid #cbd5e1 !important;
+  }
+  /* Flat executive summary & section styling (avoids broken rounded borders across page breaks). */
+  [data-print-report] [data-print-card] {
+    border: 0.75pt solid #cbd5e1 !important;
+    border-radius: 4pt !important;
+    background: #f8fafc !important;
+    box-shadow: none !important;
+    padding: 10pt 12pt !important;
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+  [data-print-report] [data-print-section] {
+    border: 0 !important;
+    border-radius: 0 !important;
+    background: transparent !important;
+    box-shadow: none !important;
+    overflow: visible !important;
+  }
+  [data-print-report] [data-print-section] > h3 {
+    background: #f1f5f9 !important;
+    border-top: 1.75pt solid #1f57e3 !important;
+    border-bottom: 0.75pt solid #cbd5e1 !important;
+    padding: 5pt 8pt !important;
+    font-size: 9.2pt !important;
+    letter-spacing: -0.01em !important;
+    break-after: avoid;
+    page-break-after: avoid;
+  }
+  [data-print-report] [data-print-row] {
+    border-bottom: 0.5pt solid #e2e8f0 !important;
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+  [data-print-report] [data-print-row]:last-child {
+    border-bottom: 0.75pt solid #cbd5e1 !important;
+  }
+  [data-print-report] [data-print-row] > summary {
+    padding: 5.5pt 8pt 2.5pt 8pt !important;
+    gap: 6pt !important;
+  }
+  [data-print-report] [data-print-row] > summary svg:last-child {
+    display: none !important;
+  }
+  [data-print-report] [data-print-row-body] {
+    padding: 0 8pt 5.5pt 25pt !important;
+    font-size: 8pt !important;
+    line-height: 1.38 !important;
+  }
+  [data-print-report] [data-print-row-body] > * + * {
+    margin-top: 1.5pt !important;
+  }
+  [data-print-report] [data-print-avoid] {
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
 }

@@ -7,8 +7,8 @@ import { TOOLS } from "../../content/tools.js";
 import { Seo } from "../../lib/head.jsx";
 
 const GROUPS = [
-  { title: "Check a website", lead: "Type a domain. See what the internet can already see.", ids: ["security-check", "dpdp-website-check"] },
-  { title: "Get DPDP-ready", lead: "Find your gaps, write your notice, prepare for a breach.", ids: ["dpdp-readiness", "privacy-notice", "breach-response"] },
+  { title: "Check a website", lead: "Type a domain. See what the internet can already see.", ids: ["combined-check", "security-check", "dpdp-website-check"] },
+  { title: "Get DPDP-ready", lead: "Find your gaps, write your notice, review vendor contracts, prepare for a breach.", ids: ["dpdp-readiness", "privacy-notice", "vendor-clauses", "breach-response"] },
   { title: "Everyday security", lead: "Quick answers for you and your staff.", ids: ["link-check", "password-strength"] },
 ];
 
@@ -33,13 +33,13 @@ export default function Tools() {
     <>
       <Seo
         title="Free security and DPDP compliance tools"
-        description="Seven free tools for Indian businesses: website security check, DPDP website check, DPDP readiness self-check, privacy notice builder, breach response planner, suspicious link checker and password strength. No sign-up."
+        description="Nine free tools for Indian businesses: combined security and DPDP report, website security check, DPDP website check, DPDP readiness self-check, privacy notice builder, vendor contract checklist, breach response planner, suspicious link checker and password strength. No sign-up."
         jsonLd={JSON_LD}
       />
       <PageHero
         align="center"
         eyebrow="Free tools"
-        title={<>Seven tools. <span className="text-neon">Zero sign-ups.</span></>}
+        title={<>Nine tools. <span className="text-neon">Zero sign-ups.</span></>}
         lead="Check a website, test your DPDP readiness, write a privacy notice, plan for a breach. Built by the people who do the audits, free for everyone."
       />
 
@@ -48,7 +48,7 @@ export default function Tools() {
           {GROUPS.map((group) => (
             <div key={group.title}>
               <SectionHeading title={group.title} lead={group.lead} />
-              <div className={`mt-10 grid gap-5 ${group.ids.length === 2 ? "md:grid-cols-2" : "md:grid-cols-3"}`}>
+              <div className={`mt-10 grid gap-5 ${group.ids.length === 2 || group.ids.length === 4 ? "md:grid-cols-2" : "md:grid-cols-3"}`}>
                 {TOOLS.filter((tool) => group.ids.includes(tool.id)).map((tool) => (
                   <Card key={tool.id} interactive className="rise group relative flex flex-col p-8">
                     <div className="flex items-center justify-between">

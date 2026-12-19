@@ -14,7 +14,7 @@ const BENEFITS = [
 const STEPS = [
   "Tell us about your firm using the form.",
   "We send a one-page referral agreement and a short brief you can forward to clients.",
-  "You introduce a client. We run the free outside check and take it from there.",
+  "You introduce a client. We agree a scope and fixed quote, and take it from there.",
   "When the client pays, you get your share.",
 ];
 

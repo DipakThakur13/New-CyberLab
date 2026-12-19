@@ -44,17 +44,17 @@ export function Privacy() {
         </thead>
         <tbody>
           <tr>
-            <td>You send an enquiry, request a free check, join a waitlist or apply as a partner</td>
+            <td>You send an enquiry, request a fix quote or audit, join a waitlist or apply as a partner</td>
             <td>The details you type: name, email, and optionally phone, business name, website, team size and your message</td>
             <td>To reply to you and provide what you asked for. We rely on your consent, which you give by ticking the box on the form.</td>
           </tr>
           <tr>
-            <td>You use the website security check or the DPDP website check</td>
+            <td>You use the website security check, the DPDP website check or the combined check</td>
             <td>The domain name you enter</td>
             <td>
               To run the check and show you the result. Our server reads the domain’s public DNS records and opens its home page (and, for
-              the DPDP check, its privacy notice) once, as any visitor could. The result is not saved. It may be held in a short-lived
-              cache for a few minutes so that a repeat check is fast.
+              the DPDP check, its privacy notice) once, as any visitor could. The result is not saved unless you choose to send it with an
+              enquiry form. It may be held in a short-lived cache for a few minutes so that a repeat check is fast.
             </td>
           </tr>
           <tr>
@@ -62,7 +62,8 @@ export function Privacy() {
             <td>Nothing</td>
             <td>
               These tools run entirely in your browser. What you type, including any password or link you test, never leaves your device.
-              The only exception is the readiness self-check, and only if you choose to send us your summary.
+              If you choose to submit an enquiry from a tool result, the summary shown on screen (score or grade and top issue titles, not
+              individual quiz answers) is included with your request.
             </td>
           </tr>
           <tr>
@@ -80,8 +81,10 @@ export function Privacy() {
         <li>No marketing emails unless you asked for them.</li>
       </ul>
       <p>
-        The only thing stored in your browser is your light or dark theme choice. Fonts and scripts are served from our own domain, so
-        visiting this site does not send your IP address to third-party font or script networks.
+        Browser storage is used only for your light or dark theme choice, temporary progress while you complete the DPDP readiness self-check
+        in the current tab, and — only if you click “Save baseline” — a local scan snapshot on your own device for before-and-after
+        comparison. Fonts and scripts are served from our own domain, so visiting this site does not send your IP address to third-party
+        font or script networks.
       </p>
 
       <h2>Who else handles the data</h2>

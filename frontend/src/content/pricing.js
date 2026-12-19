@@ -52,7 +52,7 @@ export const AUDIT_PLANS = [
 ];
 
 export const OTHER_PRICES = [
-  { name: "Free outside security check", price: "₹0", note: "Website and email domain, one-page report.", to: "/tools/security-check" },
+  { name: "Online security check tool", price: "₹0", note: "Automated self-service check. Human reviews and fixes are quoted separately.", to: "/tools/security-check" },
   { name: "Penetration testing (VAPT)", price: "Fixed quote", note: "By the size of the app, API or network in scope.", to: "/services#vapt" },
   { name: "DPDP Readiness", price: "Fixed quote", note: "Depends on how many systems hold personal data.", to: "/services#dpdp-readiness" },
   { name: "Cloud & Configuration Review", price: "Fixed quote", note: "By number of cloud and SaaS accounts.", to: "/services#cloud-review" },
@@ -69,10 +69,10 @@ export const OFFERS = [
     id: "free-check",
     code: "",
     badge: "Always free",
-    title: "Free outside security check",
-    text: "We check your website and email domain from the outside and send you a one-page report. No payment and no obligation.",
-    terms: ["One check per business.", "Covers what is visible from the internet. It is not a full audit."],
-    cta: { label: "Get my free check", to: "/tools/security-check" },
+    title: "Instant website security check",
+    text: "Run our automated tool on your website and email domain to see what is publicly visible right away. Hands-on reviews and fixes are paid services with a fixed quote.",
+    terms: ["Self-service automated check only — it is not a manual audit.", "If you want us to fix issues, we quote a fixed price first."],
+    cta: { label: "Run the free tool", to: "/tools/security-check" },
   },
   {
     id: "founding",
@@ -138,7 +138,7 @@ export const PAYMENT_TERMS = [
 export const PRICING_FAQ = [
   {
     q: "How do you decide which plan I need?",
-    a: "By the number of staff, websites and locations. After the free outside check we confirm the plan and the exact scope in writing before you pay anything.",
+    a: "By the number of staff, websites and locations. Start with the automated tool or send us your details, and we confirm the plan and the exact scope in writing before you pay anything.",
   },
   {
     q: "What is not included in an audit?",
