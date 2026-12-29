@@ -3,6 +3,7 @@
 // website sends to every visitor, then explains each finding in plain words.
 import { Resolver } from "node:dns/promises";
 import { fetchPage, probeSite } from "./probe.js";
+import { registrableDomain } from "./registrable.js";
 
 const MISSING = new Set(["ENODATA", "ENOTFOUND", "ENONAME", "NXDOMAIN"]);
 
@@ -40,6 +41,9 @@ const header = (headers, name) => {
 
 // ---- Email ------------------------------------------------------------------
 
+const isSpf = (record) => /^v=spf1(\s|$)/i.test(String(record).trim());
+const isDmarc = (record) => /^v=dmarc1(\s*;|\s|$)/i.test(String(record).trim());
+
 export function countSpfLookups(record) {
   const tokens = String(record || "").trim().split(/\s+/).slice(1);
   let count = 0;
@@ -53,7 +57,7 @@ export function countSpfLookups(record) {
 export function evaluateSpf(txtRecords) {
   const why = "SPF tells other mail servers which machines may send email for your domain. Without it, fraudsters can send convincing mail that appears to come from you.";
   if (txtRecords === null) return check("spf", "email", "info", "SPF record", "We could not read your DNS records just now.", why);
-  const spf = txtRecords.filter((r) => /^v=spf1(\s|$)/i.test(r.trim()));
+  const spf = txtRecords.filter(isSpf);
   if (spf.length === 0) {
     return check("spf", "email", "fail", "SPF record", "No SPF record found.", why, "Add a TXT record listing your real mail providers, ending in “-all”.");
   }
@@ -82,15 +86,29 @@ export function evaluateSpf(txtRecords) {
   return check("spf", "email", "warn", "SPF record", "SPF exists but does not say what to do with unlisted senders.", why, "End the record with “-all”.");
 }
 
-export function evaluateDmarc(txtRecords) {
+/**
+ * @param txtRecords  TXT records found at _dmarc.<host>
+ * @param host        the domain those records belong to (used in the wording)
+ * @param inheritedBy a subdomain that sends mail but has no DMARC record of its own, so <host>'s
+ *                    record applies to it: its "sp=" tag if there is one, otherwise "p="
+ * @param subdomain   the subdomain the visitor typed, when the email checks were run for <host> instead
+ */
+export function evaluateDmarc(txtRecords, { host = "", inheritedBy = "", subdomain = "" } = {}) {
   const why = "DMARC tells Gmail, Outlook and others to block email that fakes your domain, and sends you reports when someone tries. It is the main defence against invoice and payment fraud sent in your name.";
   if (txtRecords === null) return check("dmarc", "email", "info", "DMARC policy", "We could not read your DNS records just now.", why);
-  const dmarc = txtRecords.filter((r) => /^v=dmarc1(\s*;|\s|$)/i.test(r.trim()));
+  const dmarc = txtRecords.filter(isDmarc);
+  const at = host ? `_dmarc.${host}` : "_dmarc.yourdomain";
   if (dmarc.length === 0) {
-    return check("dmarc", "email", "fail", "DMARC policy", "No DMARC record found. Faked emails from your domain are likely to be delivered.", why, "Publish a DMARC record at _dmarc.yourdomain, start with p=none and a rua= reporting address, then move to quarantine or reject.");
+    return check("dmarc", "email", "fail", "DMARC policy", "No DMARC record found. Faked emails from your domain are likely to be delivered.", why, `Publish a DMARC record at ${at}, start with p=none and a rua= reporting address, then move to quarantine or reject.`);
   }
   const record = dmarc[0].toLowerCase();
-  const policy = record.match(/(?:^|;)\s*p\s*=\s*(none|quarantine|reject)/)?.[1];
+  const tag = (name) => record.match(new RegExp(`(?:^|;)\\s*${name}\\s*=\\s*(none|quarantine|reject)`))?.[1];
+  const p = tag("p");
+  const sp = tag("sp");
+  // A subdomain without its own record follows the organisation's "sp=" tag, or "p=" when there is none.
+  const policy = inheritedBy ? sp || p : p;
+  const policyTag = inheritedBy && sp ? "sp" : "p";
+  const lead = inheritedBy ? `${inheritedBy} has no DMARC record of its own, so the one for ${host} applies. ` : "";
   const pct = Number(record.match(/(?:^|;)\s*pct\s*=\s*(\d{1,3})/)?.[1] ?? 100);
   const rua = dmarc[0].match(/(?:^|;)\s*rua\s*=\s*([^;]+)/i)?.[1]?.trim() || "";
   if (policy === "none" || !policy) {
@@ -99,26 +117,32 @@ export function evaluateDmarc(txtRecords) {
       "email",
       "warn",
       "DMARC policy",
-      rua
-        ? `DMARC is in monitoring mode (p=none) and reports to ${rua}. Faked emails are still delivered.`
-        : "DMARC is in monitoring mode (p=none) with no reporting address (rua=), so you receive no reports and faked emails are still delivered.",
+      lead +
+        (rua
+          ? `DMARC is in monitoring mode (${policyTag}=none) and reports to ${rua}. Faked emails are still delivered.`
+          : `DMARC is in monitoring mode (${policyTag}=none) with no reporting address (rua=), so you receive no reports and faked emails are still delivered.`),
       why,
       rua
-        ? "Once your genuine mail passes, move to p=quarantine and then p=reject."
+        ? `Once your genuine mail passes, move to ${policyTag}=quarantine and then ${policyTag}=reject.`
         : "Add rua=mailto:dmarc@yourdomain so you receive reports, then move to p=quarantine and p=reject.",
     );
   }
   if (pct < 100) {
-    return check("dmarc", "email", "warn", "DMARC policy", `DMARC is set to “${policy}” but only for ${pct}% of mail.`, why, "Raise pct to 100 once reports look clean.");
+    return check("dmarc", "email", "warn", "DMARC policy", `${lead}DMARC is set to “${policy}” but only for ${pct}% of mail.`, why, "Raise pct to 100 once reports look clean.");
+  }
+  if (subdomain && sp === "none") {
+    return check("dmarc", "email", "warn", "DMARC policy", `DMARC is enforced for ${host || "the main domain"} (p=${policy}), but the record also says sp=none, which switches it off for subdomains. Mail faked from ${subdomain} is still delivered.`, why,
+      "Remove sp=none, or change it to sp=quarantine, once you have confirmed that no subdomain sends genuine mail that would fail.");
   }
   return check(
     "dmarc",
     "email",
     "pass",
     "DMARC policy",
-    rua
-      ? `DMARC is enforced (p=${policy}) with reporting enabled.`
-      : `DMARC is enforced (p=${policy}). Adding a rua= address is optional, and lets you monitor spoofing attempts.`,
+    lead +
+      (rua
+        ? `DMARC is enforced (${policyTag}=${policy}) with reporting enabled.`
+        : `DMARC is enforced (${policyTag}=${policy}). Adding a rua= address is optional, and lets you monitor spoofing attempts.`),
     why,
   );
 }
@@ -140,13 +164,14 @@ function evaluateMtaSts(txt, hasMail) {
         "Publish an MTA-STS policy and the _mta-sts DNS record; Google Workspace and Microsoft 365 both document how.");
 }
 
-function evaluateCaa(caa) {
+/** `setOn` is the parent domain the record was found on, when the name checked has none of its own. */
+function evaluateCaa(caa, setOn = "") {
   const why = "A CAA record names the certificate authorities allowed to issue certificates for your domain, which makes a fraudulent certificate harder to obtain.";
   if (caa === null) return null;
   return caa.length
-    ? check("caa", "website", "pass", "Certificate authority restriction (CAA)", "A CAA record limits who may issue certificates for this domain.", why)
+    ? check("caa", "website", "pass", "Certificate authority restriction (CAA)", setOn ? `A CAA record on ${setOn} limits who may issue certificates for this name too.` : "A CAA record limits who may issue certificates for this domain.", why)
     : check("caa", "website", "info", "Certificate authority restriction (CAA)", "No CAA record. Any certificate authority may issue a certificate for this domain.", why,
-        "Add a CAA record naming the authority you use, for example letsencrypt.org.");
+        "Add a CAA record naming every authority your hosting provider uses. Leaving one out will block certificate renewals.");
 }
 
 function evaluateSecurityTxt(result) {
@@ -300,21 +325,28 @@ export function score(checks) {
   return { score: total, grade };
 }
 
+const realMx = (mx) => (mx || []).filter((m) => m.exchange && m.exchange !== ".");
+const some = (records) => (records?.length || 0) > 0;
+
 /**
  * @param {string} domain  already validated by normalizeDomain()
  * @returns report object, or { found: false } when the domain does not exist
+ *
+ * Email belongs to the organisation's domain, not to every name under it. When someone
+ * types "www.example.in" or "shop.example.in" and that name has no mail records of its
+ * own, the email checks are run for "example.in": that is where the SPF and DMARC records
+ * live, and DMARC's policy covers the subdomains as well. A subdomain that does send or
+ * receive mail is checked in its own right, falling back to the organisation's DMARC record.
  */
 export async function runChecks(domain, { dns = createDns(), probe = probeSite, fetch = fetchPage, now = Date.now() } = {}) {
-  const [a, aaaa, mx, txt, dmarcTxt, wwwA, stsTxt, caa, dkimAnswers] = await Promise.all([
-    dns.a(domain), dns.aaaa(domain), dns.mx(domain), dns.txt(domain), dns.txt(`_dmarc.${domain}`), dns.a(`www.${domain}`),
-    dns.txt(`_mta-sts.${domain}`), dns.caa(domain),
-    Promise.all(DKIM_SELECTORS.map((selector) => dns.txt(`${selector}._domainkey.${domain}`))),
+  const org = registrableDomain(domain);
+  const isSub = Boolean(org) && org !== domain;
+  const skip = Promise.resolve([]);
+
+  const [a, aaaa, mx, txt, dmarcTxt, wwwA, ownCaa, orgA, orgMx, orgTxt, orgDmarcTxt, orgCaa] = await Promise.all([
+    dns.a(domain), dns.aaaa(domain), dns.mx(domain), dns.txt(domain), dns.txt(`_dmarc.${domain}`), dns.a(`www.${domain}`), dns.caa(domain),
+    ...(isSub ? [dns.a(org), dns.mx(org), dns.txt(org), dns.txt(`_dmarc.${org}`), dns.caa(org)] : [skip, skip, skip, skip, skip]),
   ]);
-  const dkimIndex = dkimAnswers.findIndex((records) =>
-    records?.some((r) => !/(?:^|;)\s*p\s*=\s*(?:;|$)/i.test(r) && /v=DKIM1|k=rsa|p=[A-Za-z0-9+/]{20,}/i.test(r)),
-  );
-  const dkimFound = dkimIndex >= 0 ? DKIM_SELECTORS[dkimIndex] : dkimAnswers.every((r) => r === null) ? null : "";
-  const hasMail = (mx || []).some((m) => m.exchange && m.exchange !== ".");
 
   const hasAddress = (a?.length || 0) + (aaaa?.length || 0) > 0;
   const hasWww = (wwwA?.length || 0) > 0;
@@ -322,7 +354,39 @@ export async function runChecks(domain, { dns = createDns(), probe = probeSite, 
   if (dnsDown && !hasWww && !hasAddress) return { found: false, reason: "dns_unavailable" };
   if (!hasAddress && !hasWww && !(mx?.length > 0) && !(txt?.length > 0)) return { found: false };
 
-  const checks = [evaluateMx(mx), evaluateSpf(txt), evaluateDmarc(dmarcTxt), evaluateDkim(dkimFound), evaluateMtaSts(stsTxt, hasMail)].filter(Boolean);
+  // Which name does the email belong to?
+  const ownMail = realMx(mx).length > 0 || (txt || []).some(isSpf) || (dmarcTxt || []).some(isDmarc);
+  const orgExists = isSub && (some(orgA) || some(orgMx) || some(orgTxt) || some(orgDmarcTxt));
+  const viaOrg = isSub && !ownMail && orgExists;
+  const emailDomain = viaOrg ? org : domain;
+  const mailMx = viaOrg ? orgMx : mx;
+  const mailTxt = viaOrg ? orgTxt : txt;
+  // A subdomain that handles mail but has no DMARC record of its own is covered by the organisation's.
+  const inherits = isSub && !viaOrg && dmarcTxt !== null && !dmarcTxt.some(isDmarc) && (orgDmarcTxt || []).some(isDmarc);
+  const mailDmarc = viaOrg || inherits ? orgDmarcTxt : dmarcTxt;
+  const dmarcHost = viaOrg || inherits ? org : domain;
+
+  const [stsTxt, dkimAnswers] = await Promise.all([
+    dns.txt(`_mta-sts.${emailDomain}`),
+    Promise.all(DKIM_SELECTORS.map((selector) => dns.txt(`${selector}._domainkey.${emailDomain}`))),
+  ]);
+  const dkimIndex = dkimAnswers.findIndex((records) =>
+    records?.some((r) => !/(?:^|;)\s*p\s*=\s*(?:;|$)/i.test(r) && /v=DKIM1|k=rsa|p=[A-Za-z0-9+/]{20,}/i.test(r)),
+  );
+  const dkimFound = dkimIndex >= 0 ? DKIM_SELECTORS[dkimIndex] : dkimAnswers.every((r) => r === null) ? null : "";
+  const hasMail = realMx(mailMx).length > 0;
+
+  const checks = [
+    evaluateMx(mailMx),
+    evaluateSpf(mailTxt),
+    evaluateDmarc(mailDmarc, { host: dmarcHost, inheritedBy: inherits ? domain : "", subdomain: viaOrg ? domain : "" }),
+    evaluateDkim(dkimFound),
+    evaluateMtaSts(stsTxt, hasMail),
+  ].filter(Boolean);
+
+  // A name without its own CAA record is covered by the nearest parent that has one.
+  const caaFromOrg = isSub && ownCaa !== null && ownCaa.length === 0 && some(orgCaa);
+  const caa = caaFromOrg ? orgCaa : ownCaa;
 
   const siteHost = hasAddress ? domain : hasWww ? `www.${domain}` : null;
   let httpsRes = null;
@@ -334,7 +398,7 @@ export async function runChecks(domain, { dns = createDns(), probe = probeSite, 
     ]);
     httpsRes = https;
     checks.push(...evaluateSite(https, plain, now));
-    if (https.ok) checks.push(...[evaluateSecurityTxt(securityTxt), evaluateCaa(caa)].filter(Boolean));
+    if (https.ok) checks.push(...[evaluateSecurityTxt(securityTxt), evaluateCaa(caa, caaFromOrg ? org : "")].filter(Boolean));
   } else {
     checks.push(check("https", "website", "info", "Website", "No website was found on this domain, so only the email checks apply.", "A domain used only for email still needs SPF and DMARC."));
   }
@@ -345,20 +409,23 @@ export async function runChecks(domain, { dns = createDns(), probe = probeSite, 
   const counts = { pass: 0, warn: 0, fail: 0, info: 0 };
   for (const c of checks) counts[c.status] += 1;
 
-  const realMx = (mx || []).filter((m) => m.exchange && m.exchange !== ".").sort((a, b) => a.priority - b.priority);
-  const topMx = realMx[0]?.exchange?.toLowerCase() || "";
+  const sortedMx = realMx(mailMx).sort((x, y) => x.priority - y.priority);
+  const topMx = sortedMx[0]?.exchange?.toLowerCase() || "";
   const mxProvider = /google|googlemail/.test(topMx) ? "google" : /outlook|protection\.outlook/.test(topMx) ? "microsoft" : /zoho/.test(topMx) ? "zoho" : topMx ? "other" : "";
-  const spfRecord = (txt || []).find((r) => /^v=spf1(\s|$)/i.test(r.trim())) || "";
-  const dmarcRecord = (dmarcTxt || []).find((r) => /^v=dmarc1(\s*;|\s|$)/i.test(r.trim())) || "";
+  const spfRecords = (mailTxt || []).filter(isSpf).map((r) => r.trim());
+  const dmarcRecord = (mailDmarc || []).find(isDmarc) || "";
   const hh = httpsRes?.headers || {};
   const clip = (val, max = 120) => String(val || "").slice(0, max);
 
   const technical = {
-    mx: realMx.slice(0, 5).map((m) => ({ host: m.exchange, priority: m.priority })),
+    emailDomain,
+    dmarcHost,
+    mx: sortedMx.slice(0, 5).map((m) => ({ host: m.exchange, priority: m.priority })),
     mxProvider,
-    spf: clip(spfRecord, 240),
-    spfLookups: spfRecord ? countSpfLookups(spfRecord) : 0,
-    dmarc: clip(dmarcRecord, 240),
+    spf: clip(spfRecords[0], 512),
+    spfRecords: spfRecords.slice(0, 4).map((r) => clip(r, 512)),
+    spfLookups: spfRecords[0] ? countSpfLookups(spfRecords[0]) : 0,
+    dmarc: clip(dmarcRecord.trim(), 512),
     dkimSelector: dkimFound || "",
     caa: (caa || []).slice(0, 5).map((r) => clip(r.issue || r.issuewild || r.iodef || "", 80)).filter(Boolean),
     tls: httpsRes?.cert?.protocol || "",
@@ -376,5 +443,5 @@ export async function runChecks(domain, { dns = createDns(), probe = probeSite, 
     },
   };
 
-  return { found: true, domain, checkedAt: new Date(now).toISOString(), ...score(checks), counts, checks, technical };
+  return { found: true, domain, emailDomain, checkedAt: new Date(now).toISOString(), ...score(checks), counts, checks, technical };
 }

@@ -61,6 +61,11 @@ describe("email checks", () => {
     expect(evaluateDmarc(["v=DMARC1; p=quarantine; pct=25"]).status).toBe("warn");
     expect(evaluateDmarc(["v=DMARC1; p=reject"]).status).toBe("pass");
     expect(evaluateDmarc(["v=DMARC1;p=quarantine;sp=none"]).status).toBe("pass");
+    // a subdomain with no record of its own follows the main domain's sp= tag, or p= when there is none
+    expect(evaluateDmarc(["v=DMARC1; p=reject"], { host: "a.in", inheritedBy: "mail.a.in" }).status).toBe("pass");
+    expect(evaluateDmarc(["v=DMARC1; p=reject; sp=none"], { host: "a.in", inheritedBy: "mail.a.in" }).status).toBe("warn");
+    expect(evaluateDmarc(["v=DMARC1; p=none; sp=quarantine"], { host: "a.in", inheritedBy: "mail.a.in" }).status).toBe("pass");
+    expect(evaluateDmarc([], { host: "a.in" }).fix).toMatch(/_dmarc\.a\.in/);
   });
 });
 
@@ -177,6 +182,79 @@ describe("runChecks", () => {
       fetch: noFetch,
     });
     expect(revoked.checks.find((c) => c.id === "dkim").status).toBe("info");
+  });
+
+  describe("names under the main domain (www, shop, mail…)", () => {
+    // DNS that answers by name, like the real thing.
+    const zone = (records) => ({
+      a: async (n) => records.a?.[n] ?? [],
+      aaaa: async () => [],
+      mx: async (n) => records.mx?.[n] ?? [],
+      txt: async (n) => records.txt?.[n] ?? [],
+      caa: async (n) => records.caa?.[n] ?? [],
+    });
+    const site = {
+      probe: async (host, { scheme }) =>
+        scheme === "https"
+          ? { ok: true, status: 200, headers: goodHeaders, cert: { validTo: "2027-03-01T00:00:00.000Z", protocol: "TLSv1.3" } }
+          : { ok: true, status: 301, headers: {}, location: `https://${host}/` },
+      fetch: async (url) => ({ ok: true, status: 200, url, body: "Contact: mailto:security@shop.in\nExpires: 2027-12-01T00:00:00Z" }),
+    };
+    const shop = {
+      a: { "shop.in": ["8.8.8.8"], "www.shop.in": ["8.8.8.8"] },
+      mx: { "shop.in": [{ exchange: "aspmx.l.google.com", priority: 1 }] },
+      txt: {
+        "shop.in": ["v=spf1 include:_spf.google.com ~all"],
+        "_dmarc.shop.in": ["v=DMARC1; p=quarantine; rua=mailto:d@shop.in"],
+        "google._domainkey.shop.in": ["v=DKIM1; k=rsa; p=MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEA"],
+      },
+      caa: { "shop.in": [{ critical: 0, issue: "letsencrypt.org" }] },
+    };
+    const statuses = (report) => Object.fromEntries(report.checks.map((c) => [c.id, c.status]));
+
+    it("gives www the same email result as the main domain", async () => {
+      const apex = await runChecks("shop.in", { now: NOW, dns: zone(shop), ...site });
+      const www = await runChecks("www.shop.in", { now: NOW, dns: zone(shop), ...site });
+      expect(www.emailDomain).toBe("shop.in");
+      expect(statuses(www)).toMatchObject({ mx: "pass", spf: "pass", dmarc: "pass", dkim: "pass", caa: "pass" });
+      expect(www.grade).toBe(apex.grade);
+      expect(www.score).toBe(apex.score);
+      expect(www.technical).toMatchObject({ emailDomain: "shop.in", mxProvider: "google", dkimSelector: "google", spfRecords: ["v=spf1 include:_spf.google.com ~all"] });
+      expect(www.checks.find((c) => c.id === "caa").summary).toMatch(/on shop\.in/);
+    });
+
+    it("warns when the main domain switches DMARC off for subdomains", async () => {
+      const records = { ...shop, txt: { ...shop.txt, "_dmarc.shop.in": ["v=DMARC1; p=reject; sp=none"] } };
+      const www = await runChecks("www.shop.in", { now: NOW, dns: zone(records), ...site });
+      const dmarc = www.checks.find((c) => c.id === "dmarc");
+      expect(dmarc.status).toBe("warn");
+      expect(dmarc.summary).toMatch(/sp=none.*www\.shop\.in/);
+      expect((await runChecks("shop.in", { now: NOW, dns: zone(records), ...site })).checks.find((c) => c.id === "dmarc").status).toBe("pass");
+    });
+
+    it("checks a subdomain that sends mail in its own right, with the main domain's DMARC policy", async () => {
+      const records = { ...shop, a: { ...shop.a, "mail.shop.in": ["8.8.4.4"] }, txt: { ...shop.txt, "mail.shop.in": ["v=spf1 ip4:8.8.4.4 -all"] } };
+      const report = await runChecks("mail.shop.in", { now: NOW, dns: zone(records), ...site });
+      expect(report.emailDomain).toBe("mail.shop.in");
+      expect(statuses(report)).toMatchObject({ spf: "pass", dmarc: "pass" });
+      expect(report.checks.find((c) => c.id === "dmarc").summary).toMatch(/mail\.shop\.in has no DMARC record of its own, so the one for shop\.in applies/);
+      expect(report.technical).toMatchObject({ emailDomain: "mail.shop.in", dmarcHost: "shop.in" });
+    });
+
+    it("still fails a business that has neither record, and says where to publish them", async () => {
+      const bare = { a: { "bare.in": ["8.8.8.8"], "www.bare.in": ["8.8.8.8"] } };
+      const report = await runChecks("www.bare.in", { now: NOW, dns: zone(bare), ...site });
+      expect(report.emailDomain).toBe("bare.in");
+      expect(statuses(report)).toMatchObject({ spf: "fail", dmarc: "fail" });
+      expect(report.checks.find((c) => c.id === "dmarc").fix).toMatch(/_dmarc\.bare\.in/);
+    });
+
+    it("does not borrow records from a parent that does not exist", async () => {
+      const orphan = { a: { "app.nowhere.in": ["8.8.8.8"] } };
+      const report = await runChecks("app.nowhere.in", { now: NOW, dns: zone(orphan), ...site });
+      expect(report.emailDomain).toBe("app.nowhere.in");
+      expect(statuses(report)).toMatchObject({ spf: "fail", dmarc: "fail" });
+    });
   });
 
   it("keeps scores between 0 and 100", () => {

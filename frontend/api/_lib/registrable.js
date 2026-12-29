@@ -6,7 +6,9 @@
 // This short list covers the suffixes Indian businesses and their visitors
 // meet in practice; anything else falls back to the last two labels.
 const TWO_LEVEL = new Set([
-  "co.in", "net.in", "org.in", "gen.in", "firm.in", "ind.in", "ac.in", "edu.in", "res.in", "gov.in", "nic.in", "mil.in", "bank.in", "fin.in",
+  "co.in", "com.in", "net.in", "org.in", "gen.in", "firm.in", "ind.in", "ac.in", "edu.in", "res.in", "gov.in", "nic.in", "mil.in", "bank.in", "fin.in",
+  "info.in", "biz.in", "pro.in", "coop.in", "int.in", "internet.in", "io.in", "ai.in", "me.in", "tv.in", "travel.in", "post.in", "ernet.in",
+  "co.ae", "com.qa", "com.kw", "com.om", "com.bh",
   "co.uk", "org.uk", "ac.uk", "gov.uk", "me.uk", "ltd.uk", "plc.uk",
   "com.au", "net.au", "org.au", "edu.au", "gov.au",
   "co.nz", "org.nz", "co.za", "org.za", "co.jp", "ne.jp", "or.jp", "co.kr", "or.kr",
