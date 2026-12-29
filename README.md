@@ -26,7 +26,7 @@ Live at **https://cyberlab.boswas.co.in**
   | Breach response planner: the 72-hour deadline, CERT-In 6-hour clock, interactive checklist, PDF pack and draft notices | `/tools/breach-response` | Visitor's browser |
   | Vendor contract checklist: DPDP Section 8(2) & Rule 6 clause review, vendor confirmation email and starter addendum | `/tools/vendor-clauses` | Visitor's browser |
   | Suspicious link checker: where a link really goes and the signs of a scam | `/tools/link-check` | Visitor's browser |
-  | Password strength: estimated time to guess, and what gives it away | `/tools/password-strength` | Visitor's browser |
+  | Password strength: estimated time to guess, what gives it away, and a passphrase and password generator | `/tools/password-strength` | Visitor's browser |
 
   The five browser tools send nothing to any server. The old addresses `/free-check` and `/dpdp/readiness-check` forward to the new ones.
 - **Insights** (`/articles`): the team's own guides, written in Sanity.
@@ -68,6 +68,8 @@ Everything a non-developer might edit lives in a handful of plain files:
 | Privacy notice builder: options and wording of the draft | `frontend/src/lib/notice.js` |
 | Breach planner: steps and draft notices | `frontend/src/lib/breach.js` |
 | Link checker: brand list and warning signs | `frontend/src/lib/linkcheck.js` |
+| Copy-paste fixes shown under a finding (DNS records, server headers) | `frontend/src/lib/fixes.js` |
+| Domain endings such as `co.in` that count as one unit | `frontend/api/_lib/registrable.js` |
 | Colours, fonts, glass and neon effects | `frontend/src/styles/index.css` |
 | The logo | `frontend/src/components/ui/Logo.jsx`, `frontend/public/favicon.svg`, `frontend/public/logo-mark.svg` |
 | Privacy notice, terms, disclosure policy | `frontend/src/pages/Legal.jsx` |
@@ -120,6 +122,10 @@ Fetches every feed in `api/_lib/feeds.js` in parallel with a timeout, converts e
 
 Reads public DNS records (MX, SPF, DMARC, DKIM at the common selectors, MTA-STS, CAA), makes one ordinary request to the site's front page to read its response headers and certificate, and asks for `/.well-known/security.txt`. It never scans ports or sends payloads. DKIM can only be confirmed, never ruled out, from outside: a domain may use a selector name the check does not try, so "not found" is shown as information, not as a failure.
 
+**Names under the main domain.** Email belongs to the organisation's domain, not to every name under it. When a visitor types `www.example.in` or `shop.example.in` and that name has no mail records of its own, the email checks run for `example.in`, and the report says so. A subdomain that does send or receive mail is checked in its own right; if it has no DMARC record, the main domain's applies (its `sp=` tag, or `p=` when there is none), as mail servers themselves do. Without this, the same business scored A as `example.in` and D as `www.example.in`. Which part of a name is "the main domain" is decided by `api/_lib/registrable.js`, a short list of endings such as `co.in`; add an ending there if a customer's is missing.
+
+**Copy-paste fixes.** A finding can come with a ready-made DNS record or server setting (`src/lib/fixes.js`). People paste these into live DNS, so three rules hold: build on the record that is already published instead of replacing it (existing SPF senders are always kept), never suggest a weaker setting than the one in place (a DMARC policy is only ever tightened), and show nothing at all when the right fix needs a person's judgement (an SPF record over its lookup limit, for example). A CAA record names the certificate authority the site actually uses, with a warning that leaving one out blocks renewals.
+
 ### DPDP website check (`api/dpdp-scan.js`)
 
 Makes at most four ordinary page requests: the home page, the privacy notice it links to, and the two usual addresses for a notice if no link is found. It then reports:
@@ -132,6 +138,10 @@ Makes at most four ordinary page requests: the home page, the privacy notice it 
 It finds signals, not compliance. It cannot tell whether a notice is true, whether trackers really wait for consent, or what happens to data after it is collected, and the result page says so. Pages drawn entirely by JavaScript give it little to read; the report is marked as partial when that happens. The detection rules are in `api/_lib/dpdp-site.js`.
 
 Both functions connect to a hostname typed by a visitor, so they are guarded against server-side request forgery: only public domain names are accepted, every address the name resolves to must be a public IP (checked at connect time, so DNS rebinding cannot bypass it), redirects are re-validated hop by hop, ports are fixed and the amount read from any page is capped. See `api/_lib/netguard.js` and `api/_lib/probe.js`.
+
+### Passphrase generator (`src/lib/password.js`)
+
+A passphrase is only as strong as the number of words in it times the size of the list they are drawn from. The generator draws six words, using the browser's cryptographic random source, from the Electronic Frontier Foundation's large word list (7,776 words, `src/lib/wordlist.js`, Creative Commons Attribution 3.0 US, https://www.eff.org/dice): about 78 bits, which the page states exactly instead of estimating. The list is a separate file that the password page fetches in the background, so the generator also works after the visitor goes offline. Do not shorten the list: four words from a list of 96 look long but can be guessed in a fraction of a second. The strength meter counts a passphrase by its words, not its letters, for the same reason.
 
 ### Enquiries (`api/lead.js`)
 
