@@ -62,6 +62,11 @@ function FixSnippet({ snippet }) {
         </button>
       </div>
       <pre className="overflow-x-auto px-3 py-2 font-mono text-[0.75rem] leading-relaxed whitespace-pre-wrap text-ink-800 dark:text-ink-100 print:py-1 print:text-[7pt]">{active.code}</pre>
+      {snippet.note && (
+        <p data-print-muted className="border-t border-ink-200 px-3 py-2 text-[0.8rem] leading-relaxed text-ink-600 dark:border-white/10 dark:text-ink-300 print:py-1 print:text-[7pt]">
+          <strong className="font-semibold text-ink-900 dark:text-ink-100">Before you paste:</strong> {snippet.note}
+        </p>
+      )}
     </div>
   );
 }
@@ -97,13 +102,19 @@ export function CheckRow({ check, domain, technical }) {
   );
 }
 
-export function CheckGroup({ title, icon: Icon, checks, domain, technical }) {
+/** `note` is one plain sentence shown under the heading, for example which domain the group was checked for. */
+export function CheckGroup({ title, icon: Icon, checks, domain, technical, note }) {
   if (!checks.length) return null;
   return (
     <Card data-print-section className="overflow-hidden">
       <h3 className="flex items-center gap-2.5 border-b border-ink-100 bg-ink-50/70 px-5 py-4 text-base font-semibold sm:px-6 dark:border-white/10 dark:bg-white/[0.03]">
         {Icon && <Icon data-print-accent className="h-4 w-4 text-brand-600 dark:text-brand-300" aria-hidden="true" />} {title}
       </h3>
+      {note && (
+        <p data-print-muted className="border-b border-ink-100 px-5 py-3 text-sm leading-relaxed text-ink-600 sm:px-6 dark:border-white/10 dark:text-ink-300 print:px-2 print:py-1 print:text-[8pt]">
+          {note}
+        </p>
+      )}
       {checks.map((check) => (
         <CheckRow key={check.id} check={check} domain={domain} technical={technical} />
       ))}

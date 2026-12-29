@@ -29,17 +29,25 @@ export function TechnicalDetails({ technical }) {
         </summary>
         <div className="space-y-4 px-5 py-4 text-xs sm:px-6 print:px-2 print:py-2 print:text-[7.2pt]">
           <dl className="grid gap-2 sm:grid-cols-[11rem_1fr] print:grid-cols-[10rem_1fr] print:gap-1.5">
+            {technical.emailDomain && (
+              <>
+                <dt className="font-semibold text-ink-700 dark:text-ink-200" data-print-title>Email checked for</dt>
+                <dd className="font-mono break-all text-ink-600 dark:text-ink-300" data-print-muted>{technical.emailDomain}</dd>
+              </>
+            )}
             <dt className="font-semibold text-ink-700 dark:text-ink-200" data-print-title>MX records</dt>
             <dd className="font-mono break-all text-ink-600 dark:text-ink-300" data-print-muted>
               {technical.mx?.length ? technical.mx.map((m) => `${m.priority} ${m.host}`).join(", ") : "None"}
             </dd>
             <dt className="font-semibold text-ink-700 dark:text-ink-200" data-print-title>SPF record</dt>
             <dd className="font-mono break-all text-ink-600 dark:text-ink-300" data-print-muted>
-              {technical.spf ? `${technical.spf} (${technical.spfLookups} lookup${technical.spfLookups === 1 ? "" : "s"})` : "Not found"}
+              {technical.spfRecords?.length > 1
+                ? technical.spfRecords.join("  |  ")
+                : technical.spf ? `${technical.spf} (${technical.spfLookups} lookup${technical.spfLookups === 1 ? "" : "s"})` : "Not found"}
             </dd>
             <dt className="font-semibold text-ink-700 dark:text-ink-200" data-print-title>DMARC record</dt>
             <dd className="font-mono break-all text-ink-600 dark:text-ink-300" data-print-muted>
-              {technical.dmarc || "Not found"}
+              {technical.dmarc ? `${technical.dmarc}${technical.dmarcHost && technical.dmarcHost !== technical.emailDomain ? ` (from _dmarc.${technical.dmarcHost})` : ""}` : "Not found"}
             </dd>
             <dt className="font-semibold text-ink-700 dark:text-ink-200" data-print-title>DKIM selector</dt>
             <dd className="font-mono text-ink-600 dark:text-ink-300" data-print-muted>

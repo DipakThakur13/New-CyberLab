@@ -122,7 +122,7 @@ export function CheckResultModal({
         aria-labelledby={titleId}
         aria-describedby={descId}
         tabIndex={-1}
-        className="relative max-h-[calc(100dvh-2rem)] w-full max-w-4xl overflow-y-auto rounded-[1.75rem] border border-ink-200/80 bg-white shadow-lift outline-none sm:max-h-[calc(100dvh-3rem)] dark:border-white/10 dark:bg-ink-950"
+        className="relative flex max-h-[calc(100dvh-2rem)] w-full max-w-4xl flex-col overflow-hidden rounded-[1.75rem] border border-ink-200/80 bg-white shadow-lift outline-none sm:max-h-[calc(100dvh-3rem)] dark:border-white/10 dark:bg-ink-950"
         style={{ animation: "modal-in 0.28s cubic-bezier(0.16, 1, 0.3, 1) both" }}
       >
         <button
@@ -134,9 +134,10 @@ export function CheckResultModal({
           <X className="h-4 w-4" aria-hidden="true" />
         </button>
 
-        <div className="grid gap-7 p-6 pt-14 sm:p-8 sm:pt-14 lg:grid-cols-[0.94fr_1.06fr] lg:gap-9 lg:px-9 lg:pt-14 lg:pb-9">
+        {/* Only this part scrolls, so the close button above and the "No thanks" bar below never leave the screen. */}
+        <div className="grid min-h-0 gap-7 overflow-y-auto p-6 pt-14 sm:p-8 sm:pt-14 lg:grid-cols-[0.94fr_1.06fr] lg:gap-9 lg:px-9 lg:pt-14 lg:pb-9">
           <div className="flex flex-col justify-center">
-            <OgBanner className="mb-5" />
+            <OgBanner className="mb-5 hidden sm:block" />
             {summary && <div className="mb-5">{summary}</div>}
             <p className="text-sm font-semibold tracking-tight text-brand-600 dark:text-brand-300">{eyebrow}</p>
             <h2 id={titleId} className="mt-2 text-2xl leading-[1.1] font-semibold text-balance sm:text-[1.85rem]">
@@ -177,7 +178,7 @@ export function CheckResultModal({
               />
             </div>
             {!submitted && (
-              <div className="mt-3 flex justify-center lg:justify-end">
+              <div className="mt-3 hidden justify-end lg:flex">
                 <button
                   type="button"
                   onClick={onClose}
@@ -189,6 +190,17 @@ export function CheckResultModal({
             )}
           </div>
         </div>
+        {!submitted && (
+          <div className="shrink-0 border-t border-ink-200/80 bg-white px-6 py-3 text-center lg:hidden dark:border-white/10 dark:bg-ink-950">
+            <button
+              type="button"
+              onClick={onClose}
+              className="rounded-full px-4 py-2 text-sm font-semibold text-ink-700 transition hover:bg-ink-100 hover:text-ink-950 dark:text-ink-200 dark:hover:bg-white/10 dark:hover:text-white"
+            >
+              No thanks, show my full report
+            </button>
+          </div>
+        )}
       </div>
     </div>,
     document.body,

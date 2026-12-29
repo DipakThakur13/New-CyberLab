@@ -3,7 +3,7 @@ import { Container, PageHero, Section } from "../components/ui/Layout.jsx";
 import { SITE } from "../config/site.js";
 import { Seo } from "../lib/head.jsx";
 
-const UPDATED = "12 December 2026";
+const UPDATED = "29 December 2026";
 
 function LegalPage({ title, lead, children }) {
   return (
@@ -45,7 +45,10 @@ export function Privacy() {
         <tbody>
           <tr>
             <td>You send an enquiry, request a fix quote or audit, join a waitlist or apply as a partner</td>
-            <td>The details you type: name, email, and optionally phone, business name, website, team size and your message</td>
+            <td>
+              The details you type: name and email, and optionally business name, website, team size and your message. A phone number is
+              optional on most forms; the form that opens after a website check asks for one, so that we can call you about the quote.
+            </td>
             <td>To reply to you and provide what you asked for. We rely on your consent, which you give by ticking the box on the form.</td>
           </tr>
           <tr>
@@ -58,7 +61,10 @@ export function Privacy() {
             </td>
           </tr>
           <tr>
-            <td>You use the DPDP readiness self-check, privacy notice builder, breach response planner, link checker or password strength checker</td>
+            <td>
+              You use the DPDP readiness self-check, privacy notice builder, breach response planner, vendor contract checklist, link checker
+              or password strength checker
+            </td>
             <td>Nothing</td>
             <td>
               These tools run entirely in your browser. What you type, including any password or link you test, never leaves your device.
@@ -160,7 +166,8 @@ export function Terms() {
         compliance with any law.
       </p>
       <p>
-        The privacy notice builder and the breach response planner produce starting drafts from your answers. They are not legal advice.
+        The privacy notice builder, the breach response planner and the vendor contract checklist produce starting drafts from your
+        answers. They are not legal advice.
         Check every line against what your business actually does, and have a lawyer review a notice before you publish it or a report
         before you file it.
       </p>

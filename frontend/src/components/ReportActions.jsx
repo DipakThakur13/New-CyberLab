@@ -1,19 +1,31 @@
 import { useEffect, useState } from "react";
 import { Check, Link2, MessageCircle, Printer } from "lucide-react";
 import { SITE } from "../config/site.js";
+import { useNow } from "../hooks/useNow.js";
 import { formatDate } from "../lib/format.js";
 import { Button } from "./ui/Button.jsx";
 import { Logo } from "./ui/Logo.jsx";
 
-function reportRefId(code, checkedAt) {
-  const day = (checkedAt ? new Date(checkedAt) : new Date()).toISOString().slice(0, 10).replace(/-/g, "");
-  return `CL-${code}-${day}`;
+// The day in India, so that the reference number and the "Date issued" line always agree.
+const indiaDay = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kolkata", year: "numeric", month: "2-digit", day: "2-digit" });
+
+function reportRefId(code, stamp) {
+  return stamp ? `CL-${code}-${indiaDay.format(new Date(stamp)).replace(/-/g, "")}` : `CL-${code}`;
 }
 
-/** Formal letterhead masthead + metadata table shown only when saving or printing a PDF report. */
+/**
+ * Formal letterhead masthead + metadata table shown only when saving or printing a PDF report.
+ *
+ * A report with no date of its own (the vendor checklist, a breach plan before a time is
+ * entered) is dated today. "Today" is known only in the browser: the page's HTML is built
+ * in advance, so the first render leaves the date out and it is filled in once the page
+ * has loaded. Reading the clock during that first render made the two disagree.
+ */
 export function PrintBrandHeader({ title, domain, checkedAt, code = "RPT", scope = "Passive external check (public DNS & HTTP only)" }) {
-  const issued = checkedAt ? formatDate(checkedAt) : "";
-  const ref = reportRefId(code, checkedAt);
+  const now = useNow();
+  const stamp = checkedAt || now;
+  const issued = stamp ? formatDate(stamp) : "";
+  const ref = reportRefId(code, stamp);
   return (
     <div className="hidden print:block" data-print-avoid>
       {/* Top letterhead accent bar */}
@@ -36,7 +48,8 @@ export function PrintBrandHeader({ title, domain, checkedAt, code = "RPT", scope
 
       {/* Document title & metadata grid */}
       <div className="mt-3 flex items-baseline justify-between gap-4">
-        <h1 className="font-display text-[15pt] leading-tight font-bold tracking-tight text-ink-950" data-print-title>{title}</h1>
+        {/* Not an <h1>: the page already has one, and this block exists only on paper. */}
+        <p className="font-display text-[15pt] leading-tight font-bold tracking-tight text-ink-950" data-print-title>{title}</p>
         <span className="shrink-0 font-mono text-[7.5pt] font-semibold text-brand-700" data-print-accent>Ref: {ref}</span>
       </div>
 

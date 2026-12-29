@@ -15,6 +15,12 @@ function rankIssues(checks, limit = 5) {
     .slice(0, limit);
 }
 
+/** One sentence for the email group when the checks were run for the main domain instead of the name typed. */
+export function emailNote(report) {
+  if (!report?.emailDomain || report.emailDomain === report.domain) return "";
+  return `Checked for ${report.emailDomain}, where this business’s email is set up. ${report.domain} has no mail records of its own.`;
+}
+
 export function securityMeta(report) {
   if (!report) return null;
   return {

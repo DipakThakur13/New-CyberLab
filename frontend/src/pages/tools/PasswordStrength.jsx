@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router";
 import { Check, CircleCheck, Copy, Eye, EyeOff, Globe, RefreshCw, TriangleAlert } from "lucide-react";
 import { LeadForm } from "../../components/LeadForm.jsx";
@@ -9,10 +9,13 @@ import { Card, Container, Section, SectionHeading } from "../../components/ui/La
 import { toolById } from "../../content/tools.js";
 import { cx } from "../../lib/format.js";
 import { Seo } from "../../lib/head.jsx";
-import { assessPassword, generatePassphrase, generatePassword } from "../../lib/password.js";
+import { assessPassword, generatePassphrase, generatePassword, loadWordList, passphraseBits, randomPasswordBits, strengthOfBits } from "../../lib/password.js";
 
 const BAR = ["bg-rose-500", "bg-orange-500", "bg-amber-400", "bg-emerald-400", "bg-emerald-500"];
 const TEXT = ["text-rose-600 dark:text-rose-400", "text-orange-600 dark:text-orange-400", "text-amber-600 dark:text-amber-400", "text-emerald-600 dark:text-emerald-400", "text-emerald-600 dark:text-emerald-400"];
+// Six random words from a 7,772-word list: about 78 bits, which outlasts the attacker this page assumes by a wide margin.
+const PHRASE_WORDS = 6;
+const RANDOM_LENGTH = 18;
 
 export default function PasswordStrength() {
   const navigate = useNavigate();
@@ -22,14 +25,39 @@ export default function PasswordStrength() {
   const [genMode, setGenMode] = useState("phrase");
   const [generated, setGenerated] = useState("");
   const [copiedGen, setCopiedGen] = useState(false);
-  const result = useMemo(() => assessPassword(password), [password]);
+  // How the generated secret was made, so its strength can be stated exactly instead of estimated.
+  const [recipe, setRecipe] = useState(null);
+  const [genFailed, setGenFailed] = useState(false);
+  const estimate = useMemo(() => assessPassword(password), [password]);
+  const exact = Boolean(generated && recipe && password === generated);
+  const result = exact ? { ...estimate, ...strengthOfBits(Math.round(recipe.bits)), problems: [] } : estimate;
   const has = password.length > 0;
 
-  const makeOne = (mode = genMode) => {
+  // Fetch the word list in the background, so that the generator also works after the visitor goes offline.
+  useEffect(() => {
+    const timer = setTimeout(() => loadWordList().catch(() => {}), 1200);
+    return () => clearTimeout(timer);
+  }, []);
+
+  async function makeOne(mode = genMode) {
     setGenMode(mode);
-    setGenerated(mode === "phrase" ? generatePassphrase({ words: 4 }) : generatePassword({ length: 18 }));
     setCopiedGen(false);
-  };
+    setGenFailed(false);
+    if (mode === "phrase") {
+      try {
+        const list = await loadWordList();
+        setGenerated(generatePassphrase({ words: PHRASE_WORDS, list }));
+        setRecipe({ bits: passphraseBits(PHRASE_WORDS, list.length), made: `${PHRASE_WORDS} random words from a list of ${list.length.toLocaleString("en-IN")}` });
+      } catch {
+        setGenerated("");
+        setRecipe(null);
+        setGenFailed(true);
+      }
+    } else {
+      setGenerated(generatePassword({ length: RANDOM_LENGTH }));
+      setRecipe({ bits: randomPasswordBits(RANDOM_LENGTH), made: `${RANDOM_LENGTH} random letters, digits and symbols` });
+    }
+  }
   async function copyGenerated() {
     if (!generated) return;
     try {
@@ -103,7 +131,8 @@ export default function PasswordStrength() {
                     Time to guess it: <strong className="font-semibold text-ink-950 dark:text-white">{result.crackTime}</strong>
                   </p>
                   <p className="mt-1 text-sm text-ink-500 dark:text-ink-400">
-                    Assuming an attacker who has stolen a password file and can try ten billion guesses a second. An estimate, not a guarantee.
+                    Assuming an attacker who has stolen a password file and can try ten billion guesses a second.{" "}
+                    {exact ? "Worked out exactly, because we know how this one was generated." : "An estimate, not a guarantee."}
                   </p>
                 </>
               ) : (
@@ -149,7 +178,13 @@ export default function PasswordStrength() {
                   ))}
                 </div>
               </div>
+              {genFailed && (
+                <p role="alert" className="mt-4 rounded-xl bg-amber-50 p-3 text-sm leading-relaxed text-amber-950 dark:bg-amber-400/10 dark:text-amber-100">
+                  The word list could not be loaded. Check your connection and try again, or choose Random, which needs no download.
+                </p>
+              )}
               {generated ? (
+                <>
                 <div className="mt-4 flex flex-wrap items-center gap-2 rounded-xl border border-ink-200 bg-ink-50 p-3 dark:border-white/10 dark:bg-ink-950/70">
                   <code className="min-w-0 flex-1 font-mono text-sm font-semibold break-all text-ink-950 dark:text-white">{generated}</code>
                   <Button variant="outline" size="sm" onClick={copyGenerated}>
@@ -161,6 +196,14 @@ export default function PasswordStrength() {
                   </Button>
                   <Button variant="dark" size="sm" onClick={() => { setPassword(generated); setVisible(true); }}>Test it above</Button>
                 </div>
+                {recipe && (
+                  <p className="mt-3 text-sm leading-relaxed text-ink-600 dark:text-ink-300">
+                    {recipe.made}: <strong className="font-semibold text-ink-950 dark:text-white">{Math.round(recipe.bits)} bits</strong>, or about{" "}
+                    {strengthOfBits(Math.round(recipe.bits)).crackTime} of guessing at ten billion tries a second.
+                    {genMode === "phrase" && " The words come from the Electronic Frontier Foundation’s list for passphrases."}
+                  </p>
+                )}
+                </>
               ) : (
                 <Button className="mt-4" size="sm" onClick={() => makeOne(genMode)}>
                   <RefreshCw className="h-4 w-4" aria-hidden="true" /> Generate {genMode === "phrase" ? "passphrase" : "random password"}
@@ -182,7 +225,7 @@ export default function PasswordStrength() {
               </ul>
             </Card>
 
-            <Card className="surface-dark p-6 sm:p-8">
+            <div className="surface-dark rounded-3xl p-6 sm:p-8">
               <h2 className="text-xl font-semibold text-white">Check your business domain next</h2>
               <p className="mt-2 leading-relaxed text-ink-300">
                 Weak passwords are rarely the only gap. See what is publicly exposed on your website and email domain in ten seconds.
@@ -190,7 +233,7 @@ export default function PasswordStrength() {
               <div className="mt-5">
                 <NeonInput id="pw-domain-check" label="Your website or email domain" value={domain} onChange={setDomain} onSubmit={checkDomain} button="Check my site" icon={Globe} />
               </div>
-            </Card>
+            </div>
           </Container>
         </Section>
 

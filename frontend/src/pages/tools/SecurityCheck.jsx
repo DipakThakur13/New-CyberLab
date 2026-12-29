@@ -14,7 +14,7 @@ import { useSiteCheck } from "../../hooks/useSiteCheck.js";
 import { buildSnapshot } from "../../lib/baseline.js";
 import { cx } from "../../lib/format.js";
 import { Seo } from "../../lib/head.jsx";
-import { securityMeta } from "../../lib/reports.js";
+import { emailNote, securityMeta } from "../../lib/reports.js";
 
 const GRADE_TONE = { A: "bg-emerald-500 text-white", B: "bg-emerald-400 text-ink-950", C: "bg-amber-400 text-ink-950", D: "bg-orange-500 text-white", F: "bg-rose-600 text-white" };
 const GRADE_TEXT = {
@@ -70,7 +70,7 @@ function Report({ report, reportRef }) {
       />
 
       <CheckGroup title="Website" icon={Globe} checks={report.checks.filter((c) => c.group === "website")} domain={report.domain} technical={report.technical} />
-      <CheckGroup title="Email domain" icon={Mail} checks={report.checks.filter((c) => c.group === "email")} domain={report.domain} technical={report.technical} />
+      <CheckGroup title="Email domain" icon={Mail} checks={report.checks.filter((c) => c.group === "email")} domain={report.domain} technical={report.technical} note={emailNote(report)} />
       <TechnicalDetails technical={report.technical} />
 
       <Card className="flex flex-col items-start gap-4 p-6 sm:flex-row sm:items-center sm:justify-between print:hidden">

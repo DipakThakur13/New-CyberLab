@@ -47,6 +47,44 @@ function humanTime(seconds) {
 
 const LABELS = ["Very weak", "Weak", "Fair", "Strong", "Very strong"];
 
+/** Words in the list the passphrase generator draws from (the EFF large list), and what one random word is worth. */
+export const WORD_LIST_SIZE = 7776;
+const WORD_BITS = Math.log2(WORD_LIST_SIZE);
+
+/**
+ * The same scale for every secret, whether its strength was estimated or is known exactly.
+ * An attacker who has stolen a password database can try about ten billion guesses a second,
+ * and on average finds the secret after trying half the possibilities.
+ */
+export function strengthOfBits(bits) {
+  const score = bits < 30 ? 0 : bits < 45 ? 1 : bits < 60 ? 2 : bits < 80 ? 3 : 4;
+  return { score, label: LABELS[score], crackTime: humanTime(Math.pow(2, bits - 1) / 1e10) };
+}
+
+/**
+ * The most a passphrase can be worth, or null when `value` is not built like one.
+ *
+ * "Built like one" means words in a single letter-case (mango, Mango or MANGO) joined by
+ * one separator each, with digits or symbols allowed only at the ends. Random passwords
+ * mix cases and scatter digits, so they are left to the character-based estimate.
+ *
+ * A word picked at random from a large list is worth about 12.9 bits however long it is,
+ * and a short everyday word ("my", "dog") is worth less. People choose words less randomly
+ * than dice do, so this is a ceiling, not a promise.
+ */
+function passphraseCeiling(value) {
+  const parts = value.match(/[a-zA-Z]+|[^a-zA-Z]+/g) || [];
+  const words = parts.filter((part) => /^[a-zA-Z]/.test(part));
+  if (words.length < 3 || !words.every((word) => /^(?:[A-Z]?[a-z]+|[A-Z]+)$/.test(word))) return null;
+  let extras = 0;
+  for (let i = 0; i < parts.length; i += 1) {
+    if (/^[a-zA-Z]/.test(parts[i])) continue;
+    if (i === 0 || i === parts.length - 1) extras += parts[i].length;
+    else if (!/^[ \-_.,+/]$/.test(parts[i])) return null;
+  }
+  return words.reduce((sum, word) => sum + Math.min(WORD_BITS, word.length * 2.3 + 1), 0) + extras * 3.3;
+}
+
 /**
  * @returns {{score:0|1|2|3|4, label:string, bits:number, crackTime:string, problems:string[], tips:string[]}}
  */
@@ -70,6 +108,10 @@ export function assessPassword(password) {
     const wordLike = /[a-zA-Z]/.test(run[0]) && run.length >= 4;
     bits += wordLike ? run.length * 2.3 + (/[A-Z]/.test(run) && /[a-z]/.test(run) ? 2 : 0) : run.length * perChar;
   }
+
+  // A passphrase is as strong as the number of words in it, not the number of characters.
+  const ceiling = passphraseCeiling(value);
+  if (ceiling !== null) bits = Math.min(bits, ceiling);
 
   // The part that carries the meaning once decoration is stripped: "P@ssw0rd123!" → "password".
   // Trim the digits and symbols people bolt on to the ends first, then undo letter swaps.
@@ -112,29 +154,16 @@ export function assessPassword(password) {
   }
 
   bits = Math.max(1, Math.round(bits));
-  // An attacker who has stolen a password database can try about ten billion guesses a second.
-  const seconds = Math.pow(2, bits - 1) / 1e10;
-  const score = bits < 30 ? 0 : bits < 45 ? 1 : bits < 60 ? 2 : bits < 80 ? 3 : 4;
+  const { score, crackTime } = strengthOfBits(bits);
 
   const tips = [];
-  if (score < 3) tips.push("Use four or more unrelated words, such as “mango-rickshaw-violet-thunder”. Long and memorable beats short and complicated.");
+  if (score < 3) tips.push("Use five or more random words, such as “mango-rickshaw-violet-thunder-copper”. Long and memorable beats short and complicated.");
   if (score < 4) tips.push("Better still, let a password manager create and remember a different random password for every account.");
   tips.push("Switch on two-step sign-in wherever it is offered. It protects you even if a password leaks.");
 
-  return { score, label: LABELS[score], bits, crackTime: humanTime(seconds), problems, tips };
+  return { score, label: LABELS[score], bits, crackTime, problems, tips };
 }
 
-// Memorable everyday words for local CSPRNG passphrase generation.
-const WORDS = [
-  "mango", "rickshaw", "violet", "thunder", "coconut", "banyan", "monsoon", "sparrow", "amber", "copper", "lantern", "pebble",
-  "cedar", "meadow", "saffron", "silver", "harbor", "canyon", "jasmine", "lotus", "river", "breeze", "comet", "falcon",
-  "marble", "orchid", "quartz", "timber", "velvet", "willow", "anchor", "bamboo", "cardamom", "dolphin", "emerald", "feather",
-  "granite", "horizon", "indigo", "jigsaw", "kettle", "lemon", "magnet", "nectar", "olive", "pepper", "quiver", "rocket",
-  "sandal", "temple", "umbrella", "voyage", "walnut", "zenith", "apricot", "bridge", "citadel", "drizzle", "eclipse", "fountain",
-  "ginger", "helmet", "island", "jungle", "kite", "lagoon", "mirage", "nutmeg", "oracle", "planet", "ripple", "summit",
-  "tulip", "valley", "wizard", "yonder", "beacon", "castle", "desert", "fabric", "garden", "hammer", "icicle", "jacket",
-  "kernel", "locket", "mosaic", "needle", "osprey", "pillar", "ribbon", "shield", "ticket", "vector", "window", "zephyr",
-];
 const ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789!@#$%&*-_=+";
 
 /** Uniform integer in [0, max) using Web Crypto (no modulo bias). */
@@ -147,12 +176,28 @@ function randomInt(max) {
   return buf[0] % max;
 }
 
-export function generatePassphrase({ words = 4, separator = "-" } = {}) {
-  const count = Math.max(3, Math.min(8, Number(words) || 4));
-  return Array.from({ length: count }, () => WORDS[randomInt(WORDS.length)]).join(separator);
+/**
+ * The word list, fetched only on the password page. The four hyphenated entries
+ * ("yo-yo", "t-shirt"…) are left out so that every word is one plain word.
+ */
+export const loadWordList = () => import("./wordlist.js").then((module) => module.WORDS.filter((word) => /^[a-z]+$/.test(word)));
+
+/**
+ * Random words from `list`, chosen with the browser's cryptographic random source.
+ * The list must be large: a passphrase is only as strong as words × log2(list size),
+ * and a short list makes even a long passphrase trivial to guess.
+ */
+export function generatePassphrase({ words = 6, separator = "-", list } = {}) {
+  if (!Array.isArray(list) || list.length < 2048) throw new Error("generatePassphrase needs a word list of at least 2,048 words");
+  const count = Math.max(5, Math.min(10, Number(words) || 6));
+  return Array.from({ length: count }, () => list[randomInt(list.length)]).join(separator);
 }
 
 export function generatePassword({ length = 18 } = {}) {
   const len = Math.max(12, Math.min(48, Number(length) || 18));
   return Array.from({ length: len }, () => ALPHABET[randomInt(ALPHABET.length)]).join("");
 }
+
+/** Exact strength of a generated secret: no estimate involved, because we know how it was made. */
+export const passphraseBits = (words, listSize = WORD_LIST_SIZE) => words * Math.log2(listSize);
+export const randomPasswordBits = (length) => length * Math.log2(ALPHABET.length);

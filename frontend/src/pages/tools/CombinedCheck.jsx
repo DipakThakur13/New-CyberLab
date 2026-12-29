@@ -14,7 +14,7 @@ import { useCombinedCheck } from "../../hooks/useSiteCheck.js";
 import { buildSnapshot } from "../../lib/baseline.js";
 import { cx } from "../../lib/format.js";
 import { Seo } from "../../lib/head.jsx";
-import { combinedMeta, combinedTopFixes } from "../../lib/reports.js";
+import { combinedMeta, combinedTopFixes, emailNote } from "../../lib/reports.js";
 
 const GRADE_TONE = { A: "bg-emerald-500 text-white", B: "bg-emerald-400 text-ink-950", C: "bg-amber-400 text-ink-950", D: "bg-orange-500 text-white", F: "bg-rose-600 text-white" };
 const LEVELS = {
@@ -83,7 +83,7 @@ function CombinedReport({ result, reportRef }) {
               <div className="mt-3 print:mt-2">
                 <div className="flex flex-wrap items-baseline gap-2">
                   <span data-print-title className="font-display text-3xl font-semibold text-ink-950 print:text-[18pt] dark:text-white">
-                    {dpdp.summary.inPlace}<span data-print-muted className="text-xl text-ink-400 print:text-[11pt]">/{dpdp.summary.total}</span>
+                    {dpdp.summary.inPlace}<span data-print-muted className="text-xl text-ink-500 print:text-[11pt] dark:text-ink-400">/{dpdp.summary.total}</span>
                   </span>
                   <Badge tone={level.tone} data-print-pill={dpdp.summary.level === "good" ? "pass" : dpdp.summary.level === "partial" ? "warn" : "fail"}>{level.label}</Badge>
                 </div>
@@ -162,7 +162,7 @@ function CombinedReport({ result, reportRef }) {
       {security && (
         <>
           <CheckGroup title="Website" icon={Globe} checks={security.checks.filter((c) => c.group === "website")} domain={domain} technical={security.technical} />
-          <CheckGroup title="Email domain" icon={Mail} checks={security.checks.filter((c) => c.group === "email")} domain={domain} technical={security.technical} />
+          <CheckGroup title="Email domain" icon={Mail} checks={security.checks.filter((c) => c.group === "email")} domain={domain} technical={security.technical} note={emailNote(security)} />
         </>
       )}
 

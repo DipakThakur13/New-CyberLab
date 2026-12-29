@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { SCAM_EXAMPLES, analyzeLink, whatsappExplanation } from "../src/lib/linkcheck.js";
-import { assessPassword, generatePassphrase, generatePassword } from "../src/lib/password.js";
+import { WORD_LIST_SIZE, assessPassword, generatePassphrase, generatePassword, loadWordList, passphraseBits, randomPasswordBits, strengthOfBits } from "../src/lib/password.js";
 
 const titles = (result) => result.findings.map((f) => f.title).join(" | ");
 
@@ -60,9 +60,21 @@ describe("assessPassword", () => {
     expect(assessPassword(pw).problems.length).toBeGreaterThan(0);
   });
   it("rates long random passwords and passphrases as strong", () => {
-    expect(assessPassword("mango-rickshaw-violet-thunder").score).toBeGreaterThanOrEqual(3);
+    expect(assessPassword("mango-rickshaw-violet-thunder-copper").score).toBeGreaterThanOrEqual(3);
     expect(assessPassword("xK9#mQ2$vL7@pR4&nT8!").score).toBe(4);
     expect(assessPassword("xK9#mQ2$vL7@pR4&nT8!").crackTime).toMatch(/years/);
+  });
+  it("counts a passphrase by its words, not its letters", () => {
+    // Four random words are about 52 bits however long the words are: days, not centuries, for a fast attacker.
+    const four = assessPassword("mango-rickshaw-violet-thunder");
+    expect(four.bits).toBeLessThanOrEqual(52);
+    expect(four.score).toBe(2);
+    expect(four.tips[0]).toMatch(/five or more random words/);
+    // An everyday sentence is far weaker than its length suggests.
+    expect(assessPassword("i love my dog very much").score).toBeLessThanOrEqual(2);
+    expect(assessPassword("My name is Dipak Kumar").score).toBeLessThanOrEqual(2);
+    // Random characters are not mistaken for words.
+    expect(assessPassword("aB3$kL9!mN2@").score).toBeGreaterThanOrEqual(3);
   });
   it("orders passwords sensibly and handles empty input", () => {
     const bits = (pw) => assessPassword(pw).bits;
@@ -75,7 +87,7 @@ describe("assessPassword", () => {
 
 import { EMPTY_NOTICE, buildConsentSnippets, buildNotice, noticeToHtml, noticeToMarkdown, noticeToText } from "../src/lib/notice.js";
 import { deadlines, drafts } from "../src/lib/breach.js";
-import { combinedMeta, combinedTopFixes, dpdpMeta, securityMeta } from "../src/lib/reports.js";
+import { combinedMeta, combinedTopFixes, dpdpMeta, emailNote, securityMeta } from "../src/lib/reports.js";
 import { fixSnippetFor } from "../src/lib/fixes.js";
 import { buildSnapshot, diffSnapshots } from "../src/lib/baseline.js";
 import { VENDOR_CLAUSES, buildVendorAddendum } from "../src/lib/vendorClauses.js";
@@ -205,11 +217,125 @@ describe("Tier 2 tool helpers", () => {
     const res = analyzeLink(SCAM_EXAMPLES[0].url);
     expect(res.anatomy).toMatchObject({ scheme: "https://", subdomain: "sbi.co.in", site: "secure-kyc-update.xyz" });
     expect(whatsappExplanation(res)).toContain("secure-kyc-update.xyz");
-    const phrase = generatePassphrase({ words: 4 });
-    expect(phrase.split("-")).toHaveLength(4);
     const pw = generatePassword({ length: 20 });
     expect(pw).toHaveLength(20);
     expect(assessPassword(pw).score).toBeGreaterThanOrEqual(3);
+  });
+});
+
+describe("passphrase generator", () => {
+  it("draws from a word list large enough to resist guessing", async () => {
+    const list = await loadWordList();
+    expect(list.length).toBeGreaterThanOrEqual(7770);
+    expect(new Set(list).size).toBe(list.length);
+    expect(list.every((word) => /^[a-z]{3,}$/.test(word))).toBe(true);
+    expect(WORD_LIST_SIZE).toBe(7776);
+
+    const phrase = generatePassphrase({ list });
+    const words = phrase.split("-");
+    expect(words).toHaveLength(6);
+    expect(words.every((word) => list.includes(word))).toBe(true);
+    // Six words from this list are worth about 77 bits; four words from the old 96-word list were worth 26.
+    expect(passphraseBits(6, list.length)).toBeGreaterThan(77);
+    expect(strengthOfBits(Math.round(passphraseBits(6, list.length))).score).toBeGreaterThanOrEqual(3);
+    expect(strengthOfBits(Math.round(passphraseBits(6, list.length))).crackTime).toMatch(/thousand years|millions of years/);
+    expect(strengthOfBits(Math.round(randomPasswordBits(18))).score).toBe(4);
+  });
+
+  it("never produces fewer than five words and refuses a short word list", async () => {
+    const list = await loadWordList();
+    expect(generatePassphrase({ words: 2, list }).split("-")).toHaveLength(5);
+    expect(generatePassphrase({ words: 50, list }).split("-")).toHaveLength(10);
+    expect(() => generatePassphrase({ list: ["mango", "rickshaw", "violet", "thunder"] })).toThrow(/word list/);
+    expect(() => generatePassphrase()).toThrow(/word list/);
+  });
+
+  it("does not repeat itself", async () => {
+    const list = await loadWordList();
+    const made = new Set(Array.from({ length: 200 }, () => generatePassphrase({ list })));
+    expect(made.size).toBe(200);
+  });
+
+  it("is rated by the strength meter much as it really is", async () => {
+    const list = await loadWordList();
+    const scores = Array.from({ length: 300 }, () => assessPassword(generatePassphrase({ list })).score);
+    expect(scores.filter((score) => score >= 3).length).toBeGreaterThan(290);
+  });
+});
+
+describe("emailNote", () => {
+  it("speaks up only when the email was checked for a different name than the one typed", () => {
+    expect(emailNote({ domain: "www.shop.in", emailDomain: "shop.in" })).toMatch(/^Checked for shop\.in.*www\.shop\.in has no mail records of its own\.$/);
+    expect(emailNote({ domain: "shop.in", emailDomain: "shop.in" })).toBe("");
+    expect(emailNote({ domain: "shop.in" })).toBe(""); // a report made before this field existed
+    expect(emailNote(null)).toBe("");
+  });
+});
+
+describe("fix snippets are safe to paste", () => {
+  const code = (snippet) => snippet.tabs.map((tab) => tab.code).join("\n");
+  const fix = (id, status, technical, domain = "example.in") => fixSnippetFor({ id, status }, { domain, technical });
+
+  it("keeps every existing SPF sender", () => {
+    const plusAll = fix("spf", "fail", { spfRecords: ["v=spf1 include:_spf.google.com include:sendgrid.net +all"], spfLookups: 2 });
+    expect(code(plusAll)).toContain("Value: v=spf1 include:_spf.google.com include:sendgrid.net -all");
+    const two = fix("spf", "fail", { spfRecords: ["v=spf1 include:_spf.google.com -all", "v=spf1 include:sendgrid.net ip4:1.2.3.4 ~all"], spfLookups: 1 });
+    expect(code(two)).toContain("Value: v=spf1 include:_spf.google.com include:sendgrid.net ip4:1.2.3.4 ~all");
+    expect(code(fix("spf", "warn", { spfRecords: ["v=spf1 include:zoho.in"], spfLookups: 1 }))).toContain("Value: v=spf1 include:zoho.in ~all");
+  });
+
+  it("offers no SPF record to paste when the fix needs judgement", () => {
+    const many = "v=spf1 " + Array.from({ length: 11 }, (_, i) => `include:s${i}.example`).join(" ") + " -all";
+    expect(fix("spf", "fail", { spfRecords: [many], spfLookups: 11 })).toBeNull();
+    expect(fix("spf", "warn", { spfRecords: ["v=spf1 ptr -all"], spfLookups: 1 })).toBeNull();
+    expect(fix("spf", "info", { spfRecords: [] })).toBeNull(); // DNS could not be read: we do not know what is there
+    expect(fix("spf", "fail", { spfRecords: ["v=spf1 " + "ip4:1.2.3.4 ".repeat(60) + "+all"] })).toBeNull(); // record cut short by the API
+  });
+
+  it("warns before a new SPF record is published, and suits a domain with no mail", () => {
+    const fresh = fix("spf", "fail", { mxProvider: "google", mx: [{ host: "aspmx.l.google.com", priority: 1 }], spfRecords: [] });
+    expect(code(fresh)).toContain("v=spf1 include:_spf.google.com ~all");
+    expect(fresh.note).toMatch(/every service that sends email/);
+    const noMail = fix("spf", "fail", { mxProvider: "", mx: [], spfRecords: [] });
+    expect(code(noMail)).toContain("Value: v=spf1 -all");
+    expect(noMail.note).toMatch(/no mail servers/);
+  });
+
+  it("never suggests a weaker DMARC policy than the one published", () => {
+    const partial = fix("dmarc", "warn", { dmarc: "v=DMARC1; p=quarantine; pct=25; rua=mailto:d@example.in" });
+    expect(code(partial)).toContain("Value: v=DMARC1; p=quarantine; pct=100; rua=mailto:d@example.in");
+    const rejectPartial = fix("dmarc", "warn", { dmarc: "v=DMARC1; p=reject; pct=50" });
+    expect(code(rejectPartial)).toContain("p=reject; pct=100");
+    for (const record of ["v=DMARC1; p=quarantine; pct=25", "v=DMARC1; p=reject; sp=none", "v=DMARC1; p=reject; pct=50", "v=DMARC1; p=none; rua=mailto:d@example.in", "v=DMARC1; p=none"]) {
+      const before = record.match(/p=(none|quarantine|reject)/)[1];
+      const after = code(fix("dmarc", "warn", { dmarc: record })).match(/[; ]p=(none|quarantine|reject)/)[1];
+      const rank = { none: 0, quarantine: 1, reject: 2 };
+      expect(rank[after]).toBeGreaterThanOrEqual(rank[before]);
+    }
+    expect(code(fix("dmarc", "warn", { dmarc: "v=DMARC1; p=none;" }))).toContain("Value: v=DMARC1; p=none; rua=mailto:dmarc@example.in");
+    expect(code(fix("dmarc", "warn", { dmarc: "v=DMARC1; p=reject; sp=none" }))).toContain("Value: v=DMARC1; p=reject; sp=quarantine");
+    expect(fix("dmarc", "info", { dmarc: "" })).toBeNull();
+  });
+
+  it("puts email records on the domain the mail uses, not the name that was typed", () => {
+    const www = fix("dmarc", "fail", { dmarc: "", emailDomain: "example.in", dmarcHost: "example.in" }, "www.example.in");
+    expect(www.title).toBe("DNS TXT record at _dmarc.example.in");
+    expect(code(www)).toContain("rua=mailto:dmarc@example.in");
+    expect(code(fix("http-redirect", "fail", {}, "www.example.in"))).toContain("server_name example.in www.example.in;");
+  });
+
+  it("names the certificate authority actually in use in a CAA record", () => {
+    const google = fix("caa", "info", { certIssuer: "Google Trust Services", headers: { server: "cloudflare" } });
+    expect(code(google)).toContain('0 issue "pki.goog"');
+    expect(code(google)).not.toContain("letsencrypt");
+    expect(google.note).toMatch(/renewals fail/);
+    const vercel = code(fix("caa", "info", { certIssuer: "Let's Encrypt", headers: { server: "Vercel" } }));
+    for (const name of ["letsencrypt.org", "pki.goog", "sectigo.com", "globalsign.com"]) expect(vercel).toContain(`0 issue "${name}"`);
+    const unknown = fix("caa", "info", { certIssuer: "Some Regional CA", headers: { server: "nginx" } });
+    expect(code(unknown)).toContain("<your-certificate-authority>");
+    expect(code(unknown)).not.toContain("letsencrypt");
+    expect(code(fix("caa", "info", { certIssuer: "DigiCert Inc" }, "shop.example.co.in"))).toContain('0 issue "digicert.com"');
+    expect(fix("caa", "info", { certIssuer: "DigiCert Inc" }, "shop.example.co.in").title).toBe("DNS CAA record at @ (example.co.in)");
   });
 });
 
